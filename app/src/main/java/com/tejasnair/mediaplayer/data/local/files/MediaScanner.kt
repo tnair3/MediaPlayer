@@ -18,6 +18,20 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.time.TimeSource
 
+internal fun parseTrackComponent(raw: String): Int? =
+    raw.substringBefore('/').trim().trimStart('0').toIntOrNull()
+
+internal fun sanitizeFileName(
+    album: String,
+    title: String,
+    artists: String,
+    discNumber: Int,
+    trackNumber: Int,
+    extension: String
+): String =
+    "$album - $title ($artists) $discNumber.$trackNumber.$extension"
+        .replace(Regex("""[\\/:*?"<>|#%\u0000]"""), "_")
+
 class MediaScanner(
     private val context: Context,
     private val songRepository: SongRepository
@@ -44,8 +58,14 @@ class MediaScanner(
                 }
 
                 val extension = tempFile.extension
-                val formattedName = "${song.album} - ${song.title} (${song.artists}) ${song.discNumber}.${song.trackNumber}.$extension"
-                    .replace(Regex("""[\\/:*?"<>|#%\u0000]"""), "_")
+                val formattedName = sanitizeFileName(
+                    album = song.album,
+                    title = song.title,
+                    artists = song.artists,
+                    discNumber = song.discNumber,
+                    trackNumber = song.trackNumber,
+                    extension = extension
+                )
 
                 val finalFile = File(tempFile.parentFile, formattedName)
 
@@ -133,8 +153,8 @@ class MediaScanner(
         val album       = field(FieldKey.ALBUM)       ?: "Unknown Album"
         val albumArtist = field(FieldKey.ALBUM_ARTIST) ?: artist
         val year        = field(FieldKey.YEAR)
-        val track       = field(FieldKey.TRACK)?.parseTrackComponent()  ?: 1
-        val disc        = field(FieldKey.DISC_NO)?.parseTrackComponent() ?: 1
+        val track       = field(FieldKey.TRACK)?.let(::parseTrackComponent)  ?: 1
+        val disc        = field(FieldKey.DISC_NO)?.let(::parseTrackComponent) ?: 1
         val duration    = (header.trackLength * 1000).toLong()
 
         val savedArtPath = extractArt(tag?.firstArtwork, file.nameWithoutExtension)
@@ -181,8 +201,8 @@ class MediaScanner(
                 album        = album,
                 albumArtists = meta(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST) ?: artist,
                 duration     = meta(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
-                discNumber   = meta(android.media.MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)?.parseTrackComponent() ?: 1,
-                trackNumber  = meta(android.media.MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.parseTrackComponent() ?: 1,
+                discNumber   = meta(android.media.MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)?.let(::parseTrackComponent) ?: 1,
+                trackNumber  = meta(android.media.MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.let(::parseTrackComponent) ?: 1,
                 year         = meta(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR),
                 songArtUri   = artPath
             )
@@ -237,9 +257,6 @@ class MediaScanner(
     }
 
     // Helpers
-
-    private fun String.parseTrackComponent(): Int? =
-        trim().substringBefore('/').trimStart('0').toIntOrNull()
 
     private fun showToast(message: String) {
         Handler(Looper.getMainLooper()).post {

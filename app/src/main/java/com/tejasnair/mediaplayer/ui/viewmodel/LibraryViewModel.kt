@@ -24,6 +24,9 @@ import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
 
+internal fun sortAlbumSongs(songs: List<Song>): List<Song> =
+    songs.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
+
 class LibraryViewModel(
     private val songRepository: SongRepository,
     private val playlistRepository: PlaylistRepository,
@@ -64,7 +67,7 @@ class LibraryViewModel(
 
     fun getSongsByAlbum(name: String, artist: String): Flow<List<Song>> =
         songRepository.getSongsByAlbum(name, artist)
-            .map { list -> list.sortedWith(compareBy({ it.discNumber }, { it.trackNumber })) }
+            .map(::sortAlbumSongs)
 
     fun updateAlbumDetails(oldAlbum: String, oldArtist: String, newAlbum: String, newArtist: String, newYear: String?) {
         viewModelScope.launch(Dispatchers.IO) {
