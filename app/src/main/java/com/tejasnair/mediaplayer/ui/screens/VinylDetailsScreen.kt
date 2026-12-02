@@ -20,15 +20,11 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -405,12 +401,12 @@ fun VinylDetailsScreen(
                                 .padding(bottom = 8.dp),
                             placeholder = { Text(text = "Search songs") },
                             leadingIcon = {
-                                Icon(imageVector = Icons.Default.Search, contentDescription = "Search")
+                                Icon(painterResource(R.drawable.search), contentDescription = "Search")
                             },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear search")
+                                        Icon(painterResource(R.drawable.close), contentDescription = "Clear search")
                                     }
                                 }
                             },
