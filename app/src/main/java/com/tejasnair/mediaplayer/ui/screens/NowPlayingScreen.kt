@@ -98,6 +98,14 @@ fun NowPlayingScreen(
 
     LaunchedEffect(currentPosition, isDragging) { if (!isDragging) sliderThumbValue = currentPosition.toFloat() }
 
+    val sliderState = remember(duration) {
+        SliderState(
+            value = sliderThumbValue,
+            trackRange = 0f..duration.toFloat().coerceAtLeast(1f)
+        )
+    }
+    SideEffect { if (sliderState.value != sliderThumbValue) sliderState.value = sliderThumbValue }
+
     LaunchedEffect(Unit) {
         val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
         while (true) {
@@ -352,14 +360,13 @@ fun NowPlayingScreen(
                             Spacer(Modifier.height(20.dp))
 
                             Slider(
-                                value = sliderThumbValue,
+                                state = sliderState,
                                 onValueChange = { sliderThumbValue = it },
                                 onValueChangeFinished = { playbackViewModel.seekTo(sliderThumbValue.toLong()) },
-                                valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
                                 interactionSource = interactionSource,
                                 modifier = Modifier.fillMaxWidth(),
-                                track = { sliderState ->
-                                    val fraction = (sliderState.value - sliderState.valueRange.start) / (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
+                                track = { state ->
+                                    val fraction = (state.value - state.trackRange.start) / (state.trackRange.endInclusive - state.trackRange.start)
 
                                     Box(
                                         modifier = Modifier
