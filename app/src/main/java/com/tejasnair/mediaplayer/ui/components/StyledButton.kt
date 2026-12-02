@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -190,10 +191,12 @@ fun StyledButton(
             color = labelColor,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(
-                    x = cornerRadius + labelMarginDp,
-                    y = with(density) { (-labelHeightPx / 2).toDp() }
-                )
+                .offset {
+                    IntOffset(
+                        x = (cornerRadius + labelMarginDp).roundToPx(),
+                        y = -labelHeightPx / 2
+                    )
+                }
                 .onGloballyPositioned { coordinates ->
                     labelWidthPx = coordinates.size.width
                     labelHeightPx = coordinates.size.height

@@ -324,7 +324,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
-        super.onCleared()
         browserFuture?.let { MediaBrowser.releaseFuture(it) }
     }
 }

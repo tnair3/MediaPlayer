@@ -66,7 +66,7 @@ fun PlaylistScreen(
 
     val artUri = playlist?.playlistArtUri
     var localArtUri by remember(playlistId, artUri) { mutableStateOf(artUri) }
-    var artVersion by remember { mutableStateOf(0L) }
+    var artVersion by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(artUri) {
         localArtUri = artUri
@@ -303,7 +303,7 @@ fun PlaylistScreen(
                                     Spacer(Modifier.height(4.dp))
 
                                     StyledDropdownItem(
-                                        icon = R.drawable.playlist_cover_custom,
+                                        icon = R.drawable.playlist_cover_add,
                                         label = if (hasArt) "Change Cover Art" else "Add Cover Art")
                                     {
                                         showOptionsMenu = false
