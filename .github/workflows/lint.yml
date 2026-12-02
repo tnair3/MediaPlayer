@@ -2,13 +2,20 @@ name: Android Lint
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
-    branches: ["**"]
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,14 +30,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Run Android Lint
-        run: |
-          chmod +x ./gradlew
-          ./gradlew lintDebug
+        run: ./gradlew lintDebug
 
-      - name: Upload Lint Report
+      - name: Add lint results to job summary
+        if: always()
+        run: |
+          {
+            echo "## Android Lint Results"
+            if [ -f app/build/reports/lint-results-debug.txt ]; then
+              echo '```'
+              cat app/build/reports/lint-results-debug.txt
+              echo '```'
+            else
+              echo "No lint text report found."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload lint reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lint-results-debug
-          path: app/build/reports/lint-results-debug.html
+          path: app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
