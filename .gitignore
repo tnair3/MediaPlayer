@@ -1,10 +1,152 @@
-*.iml
-.gradle
-/local.properties
-.idea
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Build output
+build/
+captures/
+
+# Built artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.aar
+*.jar
+*.war
+*.ear
+
+# R8 / ProGuard output
+proguard/
+mapping.txt
+seeds.txt
+usage.txt
+unused.txt
+
+
+# Gradle
+.gradle/
+/.gradletasknamecache
+**/.gradle/
+gradle-app.setting
+.gradletasknamecache
+
+# Gradle daemon / configuration-cache / build-scan leftovers
+.gradle-cache/
+hs_err_pid*.log
+replay_pid*.log
+configuration-cache-report*
+
+
+# Kotlin
+.kotlin/
+kotlin-js-store/
+*.kotlin_module
+*.kotlin_metadata
+kotlin-error-*.log
+
+
+# KSP / KAPT generated sources
+**/generated/ksp/
+**/generated/source/ksp/
+**/generated/source/kapt/
+**/generated/source/kaptKotlin/
+.kapt_stubs/
+
+
+# Local machine configuration  (contains absolute paths / SDK location)
 local.properties
+
+
+# JetBrains
+.idea/
+*.iml
+*.ipr
+*.iws
+.idea_modules/
+atlassian-ide-plugin.xml
+.navigation/
+.fleet/
+
+
+# Android Studio logs, profiler & emulator snapshots
+*.hprof
+*.trace
+*.perfetto-trace
+*.log
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+.#*
+
+
+# Native / NDK / CMake
+.externalNativeBuild/
+.cxx/
+
+
+# Testing & coverage output
+lint-results*.html
+lint-results*.xml
+lint-report*.html
+lint-report*.xml
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+jacoco*.exec
+*.ec
+**/build/outputs/roborazzi/
+**/out/failures/
+
+
+# Fastlane / release tooling
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+fastlane/readme.md
+fastlane/*.env
+vendor/bundle/
+.bundle/
+
+
+# Other IDEs / editors
+.vscode/
+*.code-workspace
+.project
+.classpath
+.settings/
+*.sublime-project
+*.sublime-workspace
+.vim/
+.history/
+.eclipse/
+
+
+# OS
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+# Linux
+.directory
+.nfs*
+.Trash-*
+
+# ============================================================================
+# EXCEPTIONS
+# Gradle wrapper (needed so anyone can build without installing Gradle)
+!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+!gradlew
+!gradlew.bat
+
+# Room exported schemas
+!app/schemas/
+!app/schemas/**
+
+# Gradle daemon JVM toolchain pin & version catalog
+!gradle/gradle-daemon-jvm.properties
+!gradle/libs.versions.toml
