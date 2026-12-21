@@ -81,8 +81,12 @@ class LibraryViewModel(
         viewModelScope.launch { playlistRepository.createPlaylist(Playlist(playlistName = name, playlistArtUri = null)) }
     }
 
-    fun createPlaylistWithId(playlist: Playlist) {
-        viewModelScope.launch { playlistRepository.createPlaylist(playlist) }
+    /** Saves the playlist first, then its songs, so the songs always have a playlist to go in. */
+    fun createPlaylistWithId(playlist: Playlist, songIds: List<String> = emptyList()) {
+        viewModelScope.launch {
+            playlistRepository.createPlaylist(playlist)
+            playlistRepository.addSongsToPlaylist(songIds, playlist.playlistId)
+        }
     }
 
     fun updatePlaylistName(playlistId: String, newName: String) {
@@ -97,11 +101,11 @@ class LibraryViewModel(
         viewModelScope.launch { playlistRepository.deletePlaylist(playlistId) }
     }
 
-    fun addSongToPlaylist(songId: String, playlistId: String, position: Int) {
+    fun addSongToPlaylist(songId: String, playlistId: String) {
         viewModelScope.launch { playlistRepository.addSongToPlaylist(songId, playlistId) }
     }
 
-    fun addSongsToPlaylist(songIds: List<String>, playlistId: String, startPosition: Int) {
+    fun addSongsToPlaylist(songIds: List<String>, playlistId: String) {
         viewModelScope.launch { playlistRepository.addSongsToPlaylist(songIds, playlistId) }
     }
 

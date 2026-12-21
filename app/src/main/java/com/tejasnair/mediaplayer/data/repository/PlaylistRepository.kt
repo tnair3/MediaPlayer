@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import com.tejasnair.mediaplayer.data.local.dao.PlaylistDao
 import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.data.model.Song
-import com.tejasnair.mediaplayer.data.model.SongToPlaylist
 
 class PlaylistRepository(
     private val playlistDao: PlaylistDao,
@@ -29,14 +28,17 @@ class PlaylistRepository(
     suspend fun deletePlaylist(playlistId: String) = playlistDao.deletePlaylist(playlistId)
 
     suspend fun addSongToPlaylist(songId: String, playlistId: String) =
-        playlistDao.addSongToPlaylist(SongToPlaylist(songId, playlistId))
+        addSongsToPlaylist(listOf(songId), playlistId)
 
-    suspend fun addSongsToPlaylist(songIds: List<String>, playlistId: String) {
-        val crossRefs = songIds.mapIndexed { i, id ->
-            SongToPlaylist(id, playlistId)
-        }
-        playlistDao.insertSongToPlaylistBatch(crossRefs)
-    }
+    /** Adds songs to the end of the playlist, in the order given. */
+    suspend fun addSongsToPlaylist(songIds: List<String>, playlistId: String) =
+        playlistDao.addSongsToEnd(playlistId, songIds)
+
+    suspend fun reorderPlaylist(playlistId: String, orderedSongIds: List<String>) =
+        playlistDao.reorderPlaylist(playlistId, orderedSongIds)
+
+    suspend fun setSortByTitle(playlistId: String, sortByTitle: Boolean) =
+        playlistDao.updateSortByTitle(playlistId, sortByTitle)
 
     suspend fun removeSongFromPlaylist(songId: String, playlistId: String) =
         playlistDao.removeSongFromPlaylist(songId, playlistId)

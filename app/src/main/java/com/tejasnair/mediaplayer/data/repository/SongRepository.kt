@@ -30,7 +30,7 @@ class SongRepository(
     val albums: Flow<List<AlbumSummary>> = songDao.getUniqueAlbums()
     fun getSongsByAlbum(name: String, artist: String): Flow<List<Song>> = songDao.getSongsByAlbum(name, artist)
     suspend fun updateAlbumDetails(oldAlbum: String, oldArtist: String, newAlbum: String, newArtist: String, newYear: String?) =
-        songDao.updateAlbumDetails(oldAlbum, oldArtist, newAlbum, newArtist, newYear)
+        songDao.editAlbum(oldAlbum, oldArtist, newAlbum, newArtist, newYear)
 
     // --- FILE CLEANUP & STORAGE ---
 

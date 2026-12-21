@@ -1,5 +1,6 @@
 package com.tejasnair.mediaplayer.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -27,5 +28,6 @@ import androidx.room.Index
 )
 data class SongToPlaylist(
     val songId: String,
-    val playlistId: String
+    val playlistId: String,
+    @ColumnInfo(defaultValue = "0") val position: Int
 )

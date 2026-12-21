@@ -48,8 +48,8 @@ fun PlaylistScreen(
 ) {
     val playlists by libraryViewModel.allPlaylists.collectAsState()
     val playlist = playlists.find { it.playlistId == playlistId }
-    val rawPlaylistSongs by libraryViewModel.getSongsInPlaylist(playlistId).collectAsState(initial = emptyList())
-    val playlistSongs by remember(rawPlaylistSongs) { derivedStateOf { rawPlaylistSongs.sortedBy { it.title.lowercase() } } }
+    val playlistSongs by remember(playlistId) { libraryViewModel.getSongsInPlaylist(playlistId) }
+        .collectAsState(initial = emptyList())
     val favouriteSongs by libraryViewModel.favouriteSongs.collectAsState()
     val favouriteIds by remember(favouriteSongs) {
         derivedStateOf { favouriteSongs.map { it.songId }.toHashSet() }

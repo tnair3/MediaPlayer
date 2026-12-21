@@ -34,6 +34,12 @@ class VinylRepository(
     suspend fun updateVinylCoverArt(vinylId: String, coverArtUri: String?) =
         vinylDao.updateVinylCoverArt(vinylId, coverArtUri)
 
+    suspend fun saveVinylProgress(vinylId: String, sideId: String, songId: String, positionMs: Long) =
+        vinylDao.updateVinylProgress(vinylId, sideId, songId, positionMs)
+
+    suspend fun clearVinylProgress(vinylId: String) =
+        vinylDao.updateVinylProgress(vinylId, sideId = null, songId = null, positionMs = 0L)
+
     suspend fun updateVinylSideName(vinylSideId: String, newName: String) =
         vinylDao.updateVinylSideName(vinylSideId, newName)
 

@@ -5,5 +5,6 @@ data class AlbumSummary(
     val albumArtists: String,
     val songArtUri: String?,
     val backCoverUri: String?,
-    val year: String?
+    val year: String?,
+    val songCount: Int
 )

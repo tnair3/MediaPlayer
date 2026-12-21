@@ -44,6 +44,9 @@ interface VinylDao {
     @Query("UPDATE vinyls SET coverArtUri = :coverArtUri WHERE vinylId = :vinylId")
     suspend fun updateVinylCoverArt(vinylId: String, coverArtUri: String?)
 
+    @Query("UPDATE vinyls SET lastSideId = :sideId, lastSongId = :songId, lastPositionMs = :positionMs WHERE vinylId = :vinylId")
+    suspend fun updateVinylProgress(vinylId: String, sideId: String?, songId: String?, positionMs: Long)
+
     @Query("UPDATE vinylSides SET sideName = :newName WHERE vinylSideId = :vinylSideId")
     suspend fun updateVinylSideName(vinylSideId: String, newName: String)
 

@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
@@ -46,7 +47,7 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE artists LIKE '%' || :artistName || '%'")
     fun getSongsByArtist(artistName: String): Flow<List<Song>>
 
-    @Query("SELECT DISTINCT album, albumArtists, songArtUri, backCoverUri, year FROM songs GROUP BY album, albumArtists ORDER BY album ASC")
+    @Query("SELECT album, albumArtists, songArtUri, backCoverUri, year, COUNT(*) AS songCount FROM songs GROUP BY album, albumArtists ORDER BY album ASC")
     fun getUniqueAlbums(): Flow<List<AlbumSummary>>
 
     @Query("SELECT DISTINCT artists FROM songs ORDER BY artists ASC")
@@ -54,6 +55,20 @@ interface SongDao {
 
     @Query("UPDATE songs SET album = :newAlbum, albumArtists = :newArtist, year = :newYear WHERE album = :oldAlbum AND albumArtists = :oldArtist")
     suspend fun updateAlbumDetails(oldAlbum: String, oldArtist: String, newAlbum: String, newArtist: String, newYear: String?)
+
+    @Query("UPDATE OR REPLACE pins SET itemId = :newAlbum, albumArtist = :newArtist WHERE type = 'ALBUM' AND itemId = :oldAlbum AND albumArtist = :oldArtist")
+    suspend fun updatePinnedAlbum(oldAlbum: String, oldArtist: String, newAlbum: String, newArtist: String)
+
+    @Query("UPDATE playbackSession SET sourceId = :newAlbum, sourceArtist = :newArtist WHERE source = 'ALBUM' AND sourceId = :oldAlbum AND sourceArtist = :oldArtist")
+    suspend fun updateSessionAlbum(oldAlbum: String, oldArtist: String, newAlbum: String, newArtist: String)
+
+    /** Albums are identified by name and artist, so anything pointing at the old name moves with it. */
+    @Transaction
+    suspend fun editAlbum(oldAlbum: String, oldArtist: String, newAlbum: String, newArtist: String, newYear: String?) {
+        updateAlbumDetails(oldAlbum, oldArtist, newAlbum, newArtist, newYear)
+        updatePinnedAlbum(oldAlbum, oldArtist, newAlbum, newArtist)
+        updateSessionAlbum(oldAlbum, oldArtist, newAlbum, newArtist)
+    }
 
     @Query("UPDATE songs SET isFavourite = NOT isFavourite WHERE songId = :songId")
     suspend fun toggleFavourite(songId: String)

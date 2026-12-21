@@ -352,12 +352,7 @@ fun AlbumScreen(
                                 playlistName = newNameFromAlbum.trim(),
                                 playlistArtUri = savedArtPath
                             )
-                            libraryViewModel.createPlaylistWithId(newPlaylist)
-                            libraryViewModel.addSongsToPlaylist(
-                                songIds = albumSongs.map { it.songId },
-                                playlistId = newId,
-                                startPosition = 0
-                            )
+                            libraryViewModel.createPlaylistWithId(newPlaylist, songIds = albumSongs.map { it.songId })
                             showNewPlaylistFromAlbum = false
                             showAlbumPlaylistPicker = false
                             newNameFromAlbum = ""
@@ -425,7 +420,7 @@ fun AlbumScreen(
                                 val count by libraryViewModel.getPlaylistSongCount(playlistId = pl.playlistId).collectAsState(initial = 0)
                                 TextButton(
                                     onClick = {
-                                        libraryViewModel.addSongsToPlaylist(songIds = albumSongs.map { it.songId }, playlistId = pl.playlistId, startPosition = count)
+                                        libraryViewModel.addSongsToPlaylist(songIds = albumSongs.map { it.songId }, playlistId = pl.playlistId)
                                         showAlbumPlaylistPicker = false
                                     },
                                     modifier = Modifier.fillMaxWidth()

@@ -122,7 +122,7 @@ fun SongSheet(
                                 .collectAsState(initial = 0)
                             TextButton(
                                 onClick = {
-                                    libraryViewModel.addSongToPlaylist(song.songId, pl.playlistId, count)
+                                    libraryViewModel.addSongToPlaylist(song.songId, pl.playlistId)
                                     showPlaylistPicker = false
                                     onDismiss()
                                 },
@@ -250,8 +250,7 @@ fun SongSheet(
                             playlistName = newPlaylistName.trim(),
                             playlistArtUri = savedArtPath
                         )
-                        libraryViewModel.createPlaylistWithId(newPlaylist)
-                        libraryViewModel.addSongToPlaylist(song.songId, newId, 0)
+                        libraryViewModel.createPlaylistWithId(newPlaylist, songIds = listOf(song.songId))
                         showNewPlaylistDialog = false
                         newPlaylistName = ""
                         selectedImageUri = null
