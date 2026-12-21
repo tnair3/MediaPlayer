@@ -44,7 +44,7 @@ fun PlaylistScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
-    showNowPlaying: MutableState<Boolean>
+    onOpenPlayer: () -> Unit
 ) {
     val playlists by libraryViewModel.allPlaylists.collectAsState()
     val playlist = playlists.find { it.playlistId == playlistId }
@@ -279,7 +279,7 @@ fun PlaylistScreen(
                                         showOptionsMenu = false
                                         if (playlistSongs.isNotEmpty()) {
                                             playbackViewModel.playSong(playlistSongs.first(), playlistSongs)
-                                            showNowPlaying.value = true
+                                            onOpenPlayer()
                                         }
                                     }
                                     StyledDropdownItem(R.drawable.song_shuffle, "Shuffle Playlist") {
@@ -287,7 +287,7 @@ fun PlaylistScreen(
                                         if (playlistSongs.isNotEmpty()) {
                                             val shuffled = playlistSongs.shuffled()
                                             playbackViewModel.playSong(shuffled.first(), shuffled)
-                                            showNowPlaying.value = true
+                                            onOpenPlayer()
                                         }
                                     }
                                     StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to Queue") {
@@ -420,7 +420,7 @@ fun PlaylistScreen(
                         Button(
                             onClick = {
                                 playbackViewModel.playSong(playlistSongs.first(), playlistSongs)
-                                showNowPlaying.value = true
+                                onOpenPlayer()
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp)
@@ -433,7 +433,7 @@ fun PlaylistScreen(
                             onClick = {
                                 val shuffled = playlistSongs.shuffled()
                                 playbackViewModel.playSong(shuffled.first(), shuffled)
-                                showNowPlaying.value = true
+                                onOpenPlayer()
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp)
@@ -544,7 +544,7 @@ fun PlaylistScreen(
                 libraryViewModel = libraryViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSongId = null },
-                showNowPlaying = showNowPlaying
+                onOpenPlayer = onOpenPlayer
             )
         }
     }

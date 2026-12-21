@@ -54,7 +54,8 @@ fun VinylDetailsScreen(
     vinylId: String,
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
-    navController: NavController
+    navController: NavController,
+    onOpenPlayer: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -613,7 +614,7 @@ fun VinylDetailsScreen(
                 libraryViewModel = libraryViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSongId = null },
-                showNowPlaying = remember { mutableStateOf(false) }
+                onOpenPlayer = onOpenPlayer
             )
         }
     }

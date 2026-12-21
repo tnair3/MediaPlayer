@@ -32,6 +32,27 @@ internal fun sanitizeFileName(
     "$album - $title ($artists) $discNumber.$trackNumber.$extension"
         .replace(Regex("""[\\/:*?"<>|#%\u0000]"""), "_")
 
+/** Returns [desired], or the same name with a number added if a file is already there. */
+internal fun uniqueDestination(desired: File): File {
+    if (!desired.exists()) return desired
+    return generateSequence(2) { it + 1 }
+        .map { File(desired.parentFile, "${desired.nameWithoutExtension} ($it).${desired.extension}") }
+        .first { !it.exists() }
+}
+
+/**
+ * Moves a newly copied file into the library without ever touching a file that is already there.
+ * Returns null, after deleting only [tempFile], when [existingFile] is present on disk.
+ */
+internal fun placeImportedFile(tempFile: File, desired: File, existingFile: File?): File? {
+    if (existingFile?.exists() == true) {
+        tempFile.delete()
+        return null
+    }
+    val destination = uniqueDestination(desired)
+    return if (tempFile.renameTo(destination)) destination else tempFile
+}
+
 class MediaScanner(
     private val context: Context,
     private val songRepository: SongRepository
@@ -67,24 +88,40 @@ class MediaScanner(
                     extension = extension
                 )
 
-                val finalFile = File(tempFile.parentFile, formattedName)
+                // Look for a duplicate before moving anything, so the original file is never replaced
+                val existingSong = timed("dupCheck", sb) { songRepository.findExistingSong(
+                    song.title,
+                    song.artists,
+                    song.album,
+                    song.albumArtists
+                ) }
 
-                val destinationFile = if (tempFile.renameTo(finalFile)) finalFile else tempFile
+                val destinationFile = placeImportedFile(
+                    tempFile = tempFile,
+                    desired = File(tempFile.parentFile, formattedName),
+                    existingFile = existingSong?.let { File(it.filePath) }
+                )
 
-                val updatedSong = song.copy(filePath = destinationFile.absolutePath)
-
-                val isDuplicate = timed("dupCheck", sb) { songRepository.findExistingSong(
-                    updatedSong.title,
-                    updatedSong.artists,
-                    updatedSong.album,
-                    updatedSong.albumArtists
-                ) != null }
-
-                if (isDuplicate) {
-                    destinationFile.delete()
-                    showToast("${updatedSong.title} is already in your library")
+                if (destinationFile == null) {
+                    song.songArtUri?.let { File(it).delete() }
+                    showToast("${song.title} is already in your library")
                     return@withContext
                 }
+
+                if (existingSong != null) {
+                    // The song is listed but its audio file is missing, so this upload repairs it
+                    songRepository.updateSong(
+                        existingSong.copy(
+                            filePath = destinationFile.absolutePath,
+                            songArtUri = existingSong.songArtUri ?: song.songArtUri
+                        )
+                    )
+                    if (existingSong.songArtUri != null) song.songArtUri?.let { File(it).delete() }
+                    showToast("${song.title} has been restored")
+                    return@withContext
+                }
+
+                val updatedSong = song.copy(filePath = destinationFile.absolutePath)
 
                 timed("dbInsert", sb) { songRepository.insert(updatedSong) }
                 Log.d("MediaScanner", "Imported: ${updatedSong.title} — ${destinationFile.absolutePath}")

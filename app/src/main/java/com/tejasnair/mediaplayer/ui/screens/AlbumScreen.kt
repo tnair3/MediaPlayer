@@ -61,7 +61,7 @@ fun AlbumScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
-    showNowPlaying: MutableState<Boolean>
+    onOpenPlayer: () -> Unit
 ) {
     val albumSongs by libraryViewModel.getSongsByAlbum(albumName, albumArtist).collectAsState(initial = emptyList())
     val groupedSongs by remember(key1 = albumSongs) { derivedStateOf { albumSongs.groupBy { it.discNumber } } }
@@ -780,7 +780,7 @@ fun AlbumScreen(
                             selectedSong = albumSongs.first(),
                             playlist = albumSongs
                         )
-                        showNowPlaying.value = true
+                        onOpenPlayer()
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(size = 14.dp)
@@ -802,7 +802,7 @@ fun AlbumScreen(
                                 playlist = shuffled
                             )
                         }
-                        showNowPlaying.value = true
+                        onOpenPlayer()
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(size = 14.dp)
@@ -824,7 +824,7 @@ fun AlbumScreen(
                     libraryViewModel = libraryViewModel,
                     onDelete = { libraryViewModel.deleteSong(it) },
                     onDismiss = { selectedSongId = null },
-                    showNowPlaying = showNowPlaying
+                    onOpenPlayer = onOpenPlayer
                 )
             }
         }

@@ -68,7 +68,7 @@ fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
-    showNowPlaying: MutableState<Boolean>
+    onOpenPlayer: () -> Unit
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
     val albums by libraryViewModel.albums.collectAsState()
@@ -318,7 +318,7 @@ fun LibraryScreen(
                             Button(
                                 onClick = {
                                     playbackViewModel.playSong(songs.first(), songs)
-                                    showNowPlaying.value = true
+                                    onOpenPlayer()
                                 },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp)
@@ -332,7 +332,7 @@ fun LibraryScreen(
                                 onClick = {
                                     val shuffled = songs.shuffled()
                                     playbackViewModel.playSong(shuffled.first(), shuffled)
-                                    showNowPlaying.value = true
+                                    onOpenPlayer()
                                 },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp)
@@ -904,11 +904,12 @@ fun LibraryScreen(
         selectedSong?.let { song ->
             SongSheet(
                 song = song,
+                playlist = filteredSongs,
                 playbackViewModel = playbackViewModel,
                 libraryViewModel = libraryViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSongId = null },
-                showNowPlaying = showNowPlaying
+                onOpenPlayer = onOpenPlayer
             )
         }
     }

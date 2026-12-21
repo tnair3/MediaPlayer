@@ -1,7 +1,6 @@
 package com.tejasnair.mediaplayer
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -45,7 +44,6 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    @SuppressLint("UnrememberedMutableState")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -83,6 +81,7 @@ class MainActivity : ComponentActivity() {
             }.collectAsState(initial = null)
 
             var isPlayerExpanded by remember { mutableStateOf(false) }
+            val openPlayer = { isPlayerExpanded = true }
             val uploadProgress by uploadViewModel.uploadProgress.collectAsState()
 
             MediaPlayerTheme {
@@ -104,10 +103,10 @@ class MainActivity : ComponentActivity() {
                         predictivePopEnterTransition = { slideIntoContainer(towards = AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(300)) },
                         predictivePopExitTransition = { slideOutOfContainer(towards = AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(300)) }
                     ) {
-                        composable("library") { LibraryScreen(libraryViewModel, playbackViewModel, navController, mutableStateOf(isPlayerExpanded)) }
+                        composable("library") { LibraryScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
                         composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, navController) }
                         composable("upload") { UploadScreen(navController, uploadViewModel) }
-                        composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, mutableStateOf(isPlayerExpanded)) }
+                        composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
                         composable("vinyls") { VinylsScreen(navController = navController, libraryViewModel = libraryViewModel) }
                         composable(
                             route = "vinyl/{vinylId}",
@@ -118,7 +117,8 @@ class MainActivity : ComponentActivity() {
                                 vinylId = vinylId,
                                 libraryViewModel = libraryViewModel,
                                 playbackViewModel = playbackViewModel,
-                                navController = navController
+                                navController = navController,
+                                onOpenPlayer = openPlayer
                             )
                         }
                         composable("record") { RecordScreen(navController) }
@@ -131,14 +131,14 @@ class MainActivity : ComponentActivity() {
                         ) { backStackEntry ->
                             val name = backStackEntry.arguments?.getString("albumName") ?: ""
                             val artist = backStackEntry.arguments?.getString("albumArtist") ?: ""
-                            AlbumScreen(name, artist, libraryViewModel, playbackViewModel, navController, mutableStateOf(isPlayerExpanded))
+                            AlbumScreen(name, artist, libraryViewModel, playbackViewModel, navController, openPlayer)
                         }
                         composable(
                             route = "playlist/{playlistId}",
                             arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
                         ) { backStackEntry ->
                             val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
-                            PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, mutableStateOf(isPlayerExpanded))
+                            PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, openPlayer)
                         }
                     }
 

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.components.SongRow
 import com.tejasnair.mediaplayer.ui.components.formatBytes
 import com.tejasnair.mediaplayer.ui.components.formatTime
@@ -58,6 +59,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlin.time.Duration.Companion.milliseconds
 
+// A queued song with its real position in the player's queue
+private data class QueuedSong(val queueIndex: Int, val entryId: String, val song: Song)
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingScreen(
@@ -71,7 +75,9 @@ fun NowPlayingScreen(
     var currentTime by remember { mutableStateOf("") }
     val allSongs by libraryViewModel.allSongs.collectAsState()
     val currentSong = allSongs.find { it.songId == playbackViewModel.currentSongId }
-    val queue = playbackViewModel.currentQueue.mapNotNull { id -> allSongs.find { it.songId == id } }
+    val queue = playbackViewModel.currentQueue.mapIndexedNotNull { index, entry ->
+        allSongs.find { it.songId == entry.songId }?.let { QueuedSong(index, entry.entryId, it) }
+    }
     val isPlaying = playbackViewModel.isPlaying
     val currentPosition = playbackViewModel.currentPosition
     val duration = playbackViewModel.duration
@@ -93,8 +99,8 @@ fun NowPlayingScreen(
     val queueListState = rememberLazyListState()
     val detailsScrollState = rememberScrollState()
     val pagerState = rememberPagerState(pageCount = { 2 })
-    val currentQueueIndex = remember(queue, currentSong) { queue.indexOfFirst { it.songId == currentSong?.songId } }
-    val nextSong = remember(queue, currentQueueIndex) { if (currentQueueIndex >= 0 && currentQueueIndex < queue.size - 1) queue[currentQueueIndex + 1] else null }
+    val currentQueueIndex = queue.indexOfFirst { it.queueIndex == playbackViewModel.currentQueueIndex }
+    val nextSong = remember(queue, currentQueueIndex) { if (currentQueueIndex >= 0 && currentQueueIndex < queue.size - 1) queue[currentQueueIndex + 1].song else null }
 
     LaunchedEffect(currentPosition, isDragging) { if (!isDragging) sliderThumbValue = currentPosition.toFloat() }
 
@@ -680,8 +686,9 @@ fun NowPlayingScreen(
                             when (tab) {
                                 0 -> {
                                     LazyColumn(state = queueListState, modifier = Modifier.fillMaxSize()) {
-                                        itemsIndexed(items = queue, key = { _, song -> song.filePath }) { index, song ->
-                                            val isCurrent = song.filePath == currentSong?.filePath
+                                        itemsIndexed(items = queue, key = { _, item -> item.entryId }) { index, item ->
+                                            val song = item.song
+                                            val isCurrent = item.queueIndex == playbackViewModel.currentQueueIndex
                                             val upEnabled = index > 0
                                             val downEnabled = index < queue.size - 1
 
@@ -713,7 +720,7 @@ fun NowPlayingScreen(
                                                                 if (upEnabled) {
                                                                     val firstVisible = queueListState.firstVisibleItemIndex
                                                                     val firstOffset = queueListState.firstVisibleItemScrollOffset
-                                                                    playbackViewModel.moveQueueItem(index, index - 1)
+                                                                    playbackViewModel.moveQueueItem(item.queueIndex, queue[index - 1].queueIndex)
                                                                     scope.launch {
                                                                         delay(300.milliseconds)
                                                                         queueListState.scrollToItem(firstVisible, firstOffset)
@@ -734,7 +741,7 @@ fun NowPlayingScreen(
                                                                 if (downEnabled) {
                                                                     val firstVisible = queueListState.firstVisibleItemIndex
                                                                     val firstOffset = queueListState.firstVisibleItemScrollOffset
-                                                                    playbackViewModel.moveQueueItem(index, index + 1)
+                                                                    playbackViewModel.moveQueueItem(item.queueIndex, queue[index + 1].queueIndex)
                                                                     scope.launch {
                                                                         delay(300.milliseconds)
                                                                         queueListState.scrollToItem(firstVisible, firstOffset)
@@ -755,13 +762,13 @@ fun NowPlayingScreen(
                                                     Box(modifier = Modifier.weight(1f)) {
                                                         SongRow(
                                                             song = song,
-                                                            onClick = { playbackViewModel.playFromQueue(index) },
+                                                            onClick = { playbackViewModel.playFromQueue(item.queueIndex) },
                                                             showTrackNumbers = false
                                                         )
                                                     }
 
                                                     IconButton(
-                                                        onClick = { playbackViewModel.removeFromQueue(index) },
+                                                        onClick = { playbackViewModel.removeFromQueue(item.queueIndex) },
                                                         modifier = Modifier
                                                             .padding(end = 8.dp)
                                                             .size(40.dp)

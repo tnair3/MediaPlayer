@@ -45,7 +45,7 @@ fun SongSheet(
     libraryViewModel: LibraryViewModel,
     onDelete: (Song) -> Unit,
     onDismiss: () -> Unit,
-    showNowPlaying: MutableState<Boolean>
+    onOpenPlayer: () -> Unit
 ) {
     val playlists by libraryViewModel.allPlaylists.collectAsState()
 
@@ -415,7 +415,7 @@ fun SongSheet(
                                         onClick = {
                                             playbackViewModel.playSong(song, playlist)
                                             onDismiss()
-                                            showNowPlaying.value = true
+                                            onOpenPlayer()
                                         },
                                         modifier = Modifier.fillMaxSize()
                                     ) {

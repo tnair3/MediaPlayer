@@ -49,7 +49,7 @@ fun FavouritesScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
-    showNowPlaying: MutableState<Boolean>
+    onOpenPlayer: () -> Unit
 ) {
     val songs by libraryViewModel.favouriteSongs.collectAsState(initial = emptyList())
     var selectedSong by remember { mutableStateOf<Song?>(value = null) }
@@ -175,7 +175,7 @@ fun FavouritesScreen(
                                     selectedSong = songs.first(),
                                     playlist = songs
                                 )
-                                showNowPlaying.value = true
+                                onOpenPlayer()
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -219,7 +219,7 @@ fun FavouritesScreen(
                                         playlist = shuffled
                                     )
                                 }
-                                showNowPlaying.value = true
+                                onOpenPlayer()
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -340,7 +340,7 @@ fun FavouritesScreen(
                 playbackViewModel = playbackViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSong = null },
-                showNowPlaying = showNowPlaying
+                onOpenPlayer = onOpenPlayer
             )
         }
     }

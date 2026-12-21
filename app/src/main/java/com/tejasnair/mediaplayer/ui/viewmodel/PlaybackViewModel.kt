@@ -3,6 +3,7 @@ package com.tejasnair.mediaplayer.ui.viewmodel
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -27,6 +28,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val EXTRA_QUEUE_ENTRY_ID = "queueEntryId"
 
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -55,11 +58,18 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     // Queue State
 
-    var currentQueue by mutableStateOf<List<String>>(emptyList())
+    var currentQueue by mutableStateOf<List<QueueEntry>>(emptyList())
         private set
 
-    // Preserved when shuffle is enabled so we can restore it when turned off
-    private var originalQueue: List<String> = emptyList()
+    // Position of the current song in currentQueue, or -1 when the queue is empty
+    var currentQueueIndex by mutableIntStateOf(-1)
+        private set
+
+    // Entry IDs in their unshuffled order, kept while shuffle is on so it can be undone
+    private var originalOrder: List<String> = emptyList()
+
+    // True while several moves are being applied, so the queue is only re-read once at the end
+    private var isReordering = false
 
     // Init
 
@@ -116,7 +126,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     fun playSong(selectedSong: Song, playlist: List<Song>? = null) {
         // Always reset shuffle when starting a new queue
         isShuffleOn = false
-        originalQueue = emptyList()
+        originalOrder = emptyList()
         browser?.shuffleModeEnabled = false
 
         currentSongId = selectedSong.songId
@@ -124,7 +134,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val player = browser ?: return
         if (!playlist.isNullOrEmpty()) {
             val mediaItems = playlist.map { it.toMediaItem() }
-            val startIndex = playlist.indexOf(selectedSong).coerceAtLeast(0)
+            val startIndex = playlist.indexOfFirst { it.songId == selectedSong.songId }.coerceAtLeast(0)
             player.setMediaItems(mediaItems, startIndex, 0L)
         } else {
             player.setMediaItem(selectedSong.toMediaItem())
@@ -157,6 +167,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         browser?.clearMediaItems()
         currentSongId = null
         currentQueue = emptyList()
+        currentQueueIndex = -1
+        isShuffleOn = false
+        originalOrder = emptyList()
     }
 
     // Navigation
@@ -192,106 +205,107 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         repeatMode = nextMode
     }
 
+    /**
+     * Shuffles or restores the upcoming songs only. The queue itself is reordered, so the
+     * player's own shuffle mode stays off. Otherwise it would play in a different, hidden order.
+     */
     fun toggleShuffle() {
         val player = browser ?: return
-        val newMode = !isShuffleOn
+        player.shuffleModeEnabled = false
+        updateQueue()
 
-        player.shuffleModeEnabled = newMode
-        isShuffleOn = newMode
-
-        if (newMode) {
-            // Save the current order before shuffling
-            originalQueue = currentQueue.toList()
-
-            val currentId = currentQueue.getOrNull(player.currentMediaItemIndex)
-            val rest = currentQueue.toMutableList().also { if (currentId != null) it.remove(currentId) }
-            rest.shuffle()
-
-            val newQueue = if (currentId != null) listOf(currentId) + rest else rest
-            reorderQueueWithMoves(newQueue, player)
-            currentQueue = newQueue
-
+        if (!isShuffleOn) {
+            originalOrder = currentQueue.map { it.entryId }
+            applyQueueOrder(shuffleUpcoming(currentQueue, currentQueueIndex), player)
+            isShuffleOn = true
         } else {
-            if (originalQueue.isNotEmpty()) {
-                val currentId = currentQueue.getOrNull(player.currentMediaItemIndex)
-                val restoreIndex = currentId?.let { originalQueue.indexOf(it).coerceAtLeast(0) } ?: 0
-
-                reorderQueueWithMoves(originalQueue, player)
-                currentQueue = originalQueue.toList()
-                originalQueue = emptyList()
-            }
+            applyQueueOrder(restoreUpcoming(currentQueue, currentQueueIndex, originalOrder), player)
+            originalOrder = emptyList()
+            isShuffleOn = false
         }
     }
 
     // Queue Management
 
-    fun addToQueue(songToAdd: Song) {
-        if (currentQueue.isEmpty()) {
-            repeatMode = Player.REPEAT_MODE_OFF
-            browser?.repeatMode = repeatMode
-        }
-        currentQueue = currentQueue + songToAdd.songId
-        browser?.addMediaItem(songToAdd.toMediaItem())
-    }
+    fun addToQueue(songToAdd: Song) = addAlbumToQueue(listOf(songToAdd))
 
     fun addAlbumToQueue(songs: List<Song>) {
-        songs.forEach { song ->
-            currentQueue = currentQueue + song.songId
-            browser?.addMediaItem(song.toMediaItem())
-        }
+        val player = browser ?: return
+        if (songs.isEmpty()) return
+        prepareIfQueueEmpty(player)
+
+        val entries = songs.map { QueueEntry(it.songId) }
+        if (isShuffleOn) originalOrder = originalOrder + entries.map { it.entryId }
+        player.addMediaItems(songs.zip(entries) { song, entry -> song.toMediaItem(entry) })
+        updateQueue()
     }
 
     fun addToNext(song: Song) {
         val player = browser ?: return
-        if (currentQueue.isEmpty()) {
-            repeatMode = Player.REPEAT_MODE_OFF
-            player.repeatMode = repeatMode
+        prepareIfQueueEmpty(player)
+
+        val entry = QueueEntry(song.songId)
+        if (isShuffleOn) {
+            // Keep it straight after the current song if shuffle is turned off later
+            val currentId = currentQueue.getOrNull(currentQueueIndex)?.entryId
+            val position = originalOrder.indexOf(currentId) + 1
+            originalOrder = originalOrder.toMutableList().apply { add(position, entry.entryId) }
         }
-
-        val nextIndex = player.currentMediaItemIndex + 1
-        player.addMediaItem(nextIndex, song.toMediaItem())
-
-        val list = currentQueue.toMutableList()
-        list.add(nextIndex, song.songId)
-        currentQueue = list
+        val nextIndex = (player.currentMediaItemIndex + 1).coerceAtMost(player.mediaItemCount)
+        player.addMediaItem(nextIndex, song.toMediaItem(entry))
+        updateQueue()
     }
 
     fun removeFromQueue(index: Int) {
         if (index !in currentQueue.indices) return
-        val list = currentQueue.toMutableList()
-        list.removeAt(index)
-        currentQueue = list
         browser?.removeMediaItem(index)
+        updateQueue()
     }
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        if (fromIndex !in currentQueue.indices || toIndex !in currentQueue.indices) return
         browser?.moveMediaItem(fromIndex, toIndex)
-        val list = currentQueue.toMutableList()
-        val item = list.removeAt(fromIndex)
-        list.add(toIndex, item)
-        currentQueue = list
+        updateQueue()
     }
 
     // Internal Helpers
 
-    private fun reorderQueueWithMoves(targetOrder: List<String>, player: MediaBrowser) {
-        val currentOrder = (0 until player.mediaItemCount)
-            .map { player.getMediaItemAt(it).mediaId }
-            .toMutableList()
+    private fun prepareIfQueueEmpty(player: MediaBrowser) {
+        if (player.mediaItemCount > 0) return
+        repeatMode = Player.REPEAT_MODE_OFF
+        player.repeatMode = repeatMode
+        player.prepare()
+    }
 
-        for (targetIndex in targetOrder.indices) {
-            val id = targetOrder[targetIndex]
-            val currentIndex = currentOrder.indexOf(id)
-            if (currentIndex == targetIndex) continue
-            player.moveMediaItem(currentIndex, targetIndex)
-            currentOrder.removeAt(currentIndex)
-            currentOrder.add(targetIndex, id)
+    private fun applyQueueOrder(target: List<QueueEntry>, player: MediaBrowser) {
+        val order = currentQueue.toMutableList()
+
+        isReordering = true
+        try {
+            target.forEachIndexed { targetIndex, entry ->
+                val fromIndex = order.indexOfFirst { it.entryId == entry.entryId }
+                if (fromIndex == -1 || fromIndex == targetIndex) return@forEachIndexed
+                player.moveMediaItem(fromIndex, targetIndex)
+                order.add(targetIndex, order.removeAt(fromIndex))
+            }
+        } finally {
+            isReordering = false
         }
+        updateQueue()
     }
 
     private fun updateQueue() {
+        if (isReordering) return
         val player = browser ?: return
-        currentQueue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+        currentQueue = (0 until player.mediaItemCount).map { index ->
+            val item = player.getMediaItemAt(index)
+            QueueEntry(
+                songId = item.mediaId,
+                entryId = item.mediaMetadata.extras?.getString(EXTRA_QUEUE_ENTRY_ID)
+                    ?: "${item.mediaId}#$index"
+            )
+        }
+        currentQueueIndex = if (currentQueue.isEmpty()) -1 else player.currentMediaItemIndex
     }
 
     private fun startProgressUpdater() {
@@ -309,7 +323,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun Song.toMediaItem(): MediaItem {
+    private fun Song.toMediaItem(entry: QueueEntry = QueueEntry(songId)): MediaItem {
         return MediaItem.Builder()
             .setMediaId(this.songId)
             .setUri(Uri.fromFile(File(this.filePath)))
@@ -318,6 +332,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     .setTitle(this.title)
                     .setArtist(this.artists)
                     .setArtworkUri(this.songArtUri?.toUri())
+                    .setExtras(Bundle().apply { putString(EXTRA_QUEUE_ENTRY_ID, entry.entryId) })
                     .build()
             )
             .build()
