@@ -20,11 +20,10 @@ Here are features that you can do in the current version of the application
 * Favourite songs
 * Shuffle play
 * Playlists
+* Vinyls
 
 ### Planned
-* Shuffle active queue
 * Device recording and audio trimming
-* Vinyls (custom playlists with a nice display)
 * Aesthetic customisation settings
 * Export library
 * Lyric uploads for songs
