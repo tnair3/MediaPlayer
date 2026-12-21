@@ -19,14 +19,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 
 @Composable
 fun EmptyLibrary(
@@ -201,8 +200,8 @@ fun SongRow(
                             path = leftPath,
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
-                                    Color(0xFFFF2A6D).copy(alpha = 0.4f),
-                                    Color(0xFFE91E63).copy(alpha = 0.2f),
+                                    FavouritePink.copy(alpha = 0.4f),
+                                    FavouritePink.copy(alpha = 0.2f),
                                     Color.Transparent
                                 ),
                                 startX = 0f,
@@ -237,8 +236,8 @@ fun SongRow(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color(0xFFE91E63).copy(alpha = 0.2f),
-                                    Color(0xFFFF2A6D).copy(alpha = 0.4f)
+                                    FavouritePink.copy(alpha = 0.2f),
+                                    FavouritePink.copy(alpha = 0.4f)
                                 ),
                                 startX = size.width - gradientWidth,
                                 endX = size.width

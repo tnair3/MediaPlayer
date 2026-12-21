@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
@@ -95,36 +96,16 @@ fun FilterRow(
     selectedIndex: Int,
     onOptionSelected: (Int) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        options.forEachIndexed { index, label ->
-            val isSelected = index == selectedIndex
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    )
-                    .clickable { onOptionSelected(index) }
-                    .padding(vertical = 10.dp)
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
+    PillGroup(
+        options = options.map { it.lowercase() },
+        selectedIndex = selectedIndex,
+        onSelected = onOptionSelected,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        selectedColour = MaterialTheme.colorScheme.onBackground,
+        onSelectedColour = MaterialTheme.colorScheme.background,
+        textStyle = MaterialTheme.typography.labelMedium,
+        role = Role.Tab
+    )
 }
 
 @Composable

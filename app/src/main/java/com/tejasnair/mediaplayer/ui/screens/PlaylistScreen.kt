@@ -154,7 +154,7 @@ fun PlaylistScreen(
                             Brush.linearGradient(
                                 colors = listOf(
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    Color.White.copy(alpha = 0.2f)
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                 )
                             )
                         )
@@ -163,7 +163,7 @@ fun PlaylistScreen(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                    Color.White.copy(alpha = 0.2f)
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                 )
                             ),
                             shape = RoundedCornerShape(24.dp)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -15,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -35,6 +35,8 @@ fun PlayButtonWithRing(
     ringStrokeWidth: Float,
     fillParent: Boolean = true
 ) {
+    val ringColour = MaterialTheme.colorScheme.primary
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -48,7 +50,7 @@ fun PlayButtonWithRing(
                 )
                 val topLeft = Offset(inset, inset)
                 drawArc(
-                    color = Color.White.copy(alpha = 0.2f),
+                    color = ringColour.copy(alpha = 0.2f),
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -57,7 +59,7 @@ fun PlayButtonWithRing(
                     style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
                 )
                 drawArc(
-                    color = Color.White,
+                    color = ringColour,
                     startAngle = -90f,
                     sweepAngle = 360f * progress,
                     useCenter = false,
@@ -70,13 +72,13 @@ fun PlayButtonWithRing(
         Box(
             modifier = Modifier
                 .size(size.dp)
-                .background(Color.White.copy(alpha = 0.1f), CircleShape)
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f), CircleShape)
                 .blur(6.dp)
         )
         Box(
             modifier = Modifier
                 .size(buttonSize.dp)
-                .background(Color.White, CircleShape)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
                 .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -91,7 +93,7 @@ fun PlayButtonWithRing(
                         else R.drawable.song_play
                     ),
                     contentDescription = "Play/Pause",
-                    tint = Color.Black,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(iconSize.dp)
                 )
             }

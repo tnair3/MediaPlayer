@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.screens.NowPlayingScreen
+import com.tejasnair.mediaplayer.ui.theme.PlayerTheme
+import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.launch
@@ -108,12 +110,14 @@ fun ExpandingPlayerBound(
                     .fillMaxSize()
                     .graphicsLayer { alpha = fraction }
             ) {
-                NowPlayingScreen(
-                    libraryViewModel = libraryViewModel,
-                    playbackViewModel = playbackViewModel,
-                    onBackClick = { onExpandToggle(false) },
-                    expansionFraction = fraction
-                )
+                PlayerTheme {
+                    NowPlayingScreen(
+                        libraryViewModel = libraryViewModel,
+                        playbackViewModel = playbackViewModel,
+                        onBackClick = { onExpandToggle(false) },
+                        expansionFraction = fraction
+                    )
+                }
             }
         }
 
@@ -124,13 +128,15 @@ fun ExpandingPlayerBound(
                     .height(96.dp)
                     .graphicsLayer { alpha = 1f - fraction }
             ) {
-                MiniPlayer(
-                    song = song,
-                    isPlaying = playbackViewModel.isPlaying,
-                    onTogglePlay = { playbackViewModel.togglePlayPause() },
-                    onClick = { onExpandToggle(true) },
-                    playbackViewModel = playbackViewModel
-                )
+                SongTheme {
+                    MiniPlayer(
+                        song = song,
+                        isPlaying = playbackViewModel.isPlaying,
+                        onTogglePlay = { playbackViewModel.togglePlayPause() },
+                        onClick = { onExpandToggle(true) },
+                        playbackViewModel = playbackViewModel
+                    )
+                }
             }
         }
     }

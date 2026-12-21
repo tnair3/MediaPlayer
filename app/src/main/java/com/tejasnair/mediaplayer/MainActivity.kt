@@ -2,9 +2,11 @@ package com.tejasnair.mediaplayer
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +39,7 @@ import com.tejasnair.mediaplayer.ui.components.ExpandingPlayerBound
 import com.tejasnair.mediaplayer.ui.components.UploadToast
 import com.tejasnair.mediaplayer.ui.screens.*
 import com.tejasnair.mediaplayer.ui.theme.MediaPlayerTheme
+import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
 import com.tejasnair.mediaplayer.ui.viewmodel.*
 
 class MainActivity : ComponentActivity() {
@@ -46,7 +49,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is always dark, so keep the system bar icons light in both phone themes
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
@@ -84,7 +91,14 @@ class MainActivity : ComponentActivity() {
             val openPlayer = { isPlayerExpanded = true }
             val uploadProgress by uploadViewModel.uploadProgress.collectAsState()
 
-            MediaPlayerTheme {
+            val savedAppearance by settingsViewModel.appearance.collectAsState()
+            val appearance = savedAppearance ?: return@setContent
+            val artworkSeed = rememberArtworkSeed(currentSong?.songArtUri)
+
+            MediaPlayerTheme(
+                appearance = appearance,
+                songSeed = if (currentSongId == null) null else artworkSeed
+            ) {
                 val navController = rememberNavController()
 
                 Box(

@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -47,6 +46,7 @@ import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.components.Waveform
 import com.tejasnair.mediaplayer.ui.components.MetadataRow
 import com.tejasnair.mediaplayer.ui.components.SkipIndicator
+import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.delay
@@ -131,7 +131,7 @@ fun NowPlayingScreen(
 
     Box(modifier = Modifier
         .fillMaxSize()
-        .background(Color.Black)
+        .background(MaterialTheme.colorScheme.background)
     ) {
         AsyncImage(
             model = currentSong?.songArtUri,
@@ -146,9 +146,9 @@ fun NowPlayingScreen(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.55f),
-                            Color.Black.copy(alpha = 0.75f),
-                            Color.Black.copy(alpha = 0.92f)
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.75f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
                         )
                     )
                 )
@@ -176,7 +176,7 @@ fun NowPlayingScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.chevron_down),
                                     contentDescription = "Collapse",
-                                    tint = Color.White
+                                    tint = MaterialTheme.colorScheme.onBackground
                                 )
                             }
 
@@ -187,7 +187,7 @@ fun NowPlayingScreen(
                                 Text(
                                     text = currentSong?.album ?: "Now Playing",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White.copy(alpha = 0.5f),
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -196,7 +196,7 @@ fun NowPlayingScreen(
                                 Text(
                                     text = currentTime,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.3f),
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f),
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(top = 2.dp)
                                 )
@@ -207,7 +207,7 @@ fun NowPlayingScreen(
                                     Icon(
                                         painter = painterResource(id = R.drawable.options),
                                         contentDescription = "Playback Options",
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -315,7 +315,7 @@ fun NowPlayingScreen(
                                     modifier = Modifier
                                         .size(dynamicArtSize + 20.dp)
                                         .background(
-                                            Color.White.copy(alpha = 0.08f),
+                                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f),
                                             RoundedCornerShape(28.dp)
                                         )
                                         .blur(20.dp)
@@ -353,12 +353,12 @@ fun NowPlayingScreen(
                                 maxLines = 1,
                                 modifier = Modifier.basicMarquee(),
                                 overflow = TextOverflow.Ellipsis,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
                                 text = currentSong?.artists ?: "Unknown Artist",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -379,7 +379,7 @@ fun NowPlayingScreen(
                                             .fillMaxWidth()
                                             .height(12.dp)
                                             .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.3f)),
+                                            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)),
                                         contentAlignment = Alignment.CenterStart
                                     ) {
                                         Box(
@@ -387,7 +387,7 @@ fun NowPlayingScreen(
                                                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                                                 .fillMaxHeight()
                                                 .clip(CircleShape)
-                                                .background(Color.White)
+                                                .background(MaterialTheme.colorScheme.primary)
                                         )
                                     }
                                 },
@@ -401,12 +401,12 @@ fun NowPlayingScreen(
                                 Text(
                                     formatTime(currentPosition),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.7f)
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                                 )
                                 Text(
                                     formatTime(duration),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.7f)
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                                 )
                             }
 
@@ -424,7 +424,7 @@ fun NowPlayingScreen(
                                             else R.drawable.song_favourite
                                         ),
                                         contentDescription = "Favourite",
-                                        tint = Color.White,
+                                        tint = if (currentSong?.isFavourite == true) FavouritePink else MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
@@ -433,7 +433,7 @@ fun NowPlayingScreen(
                                     Icon(
                                         painterResource(R.drawable.song_previous),
                                         "Previous",
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(36.dp)
                                     )
                                 }
@@ -442,12 +442,12 @@ fun NowPlayingScreen(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier.size(72.dp)
                                 ) {
-                                    Box(modifier = Modifier.size(72.dp).background(Color.White.copy(alpha = 0.15f), CircleShape).blur(8.dp))
+                                    Box(modifier = Modifier.size(72.dp).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f), CircleShape).blur(8.dp))
 
                                     Box(
                                         modifier = Modifier
                                             .size(60.dp)
-                                            .background(Color.White, CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary, CircleShape)
                                             .clip(CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -462,7 +462,7 @@ fun NowPlayingScreen(
                                                     else R.drawable.song_play
                                                 ),
                                                 contentDescription = "Play/Pause",
-                                                tint = Color.Black,
+                                                tint = MaterialTheme.colorScheme.onPrimary,
                                                 modifier = Modifier.size(28.dp)
                                             )
                                         }
@@ -473,7 +473,7 @@ fun NowPlayingScreen(
                                     Icon(
                                         painterResource(R.drawable.song_next),
                                         "Next",
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(36.dp)
                                     )
                                 }
@@ -487,7 +487,7 @@ fun NowPlayingScreen(
                                     Icon(
                                         painterResource(iconRes),
                                         "Repeat",
-                                        tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.White.copy(alpha = 0.8f) else Color.White,
+                                        tint = if (repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f) else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
@@ -501,7 +501,7 @@ fun NowPlayingScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
+                                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Row(
@@ -522,20 +522,20 @@ fun NowPlayingScreen(
                                         Text(
                                             text = "Up Next",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White.copy(alpha = 0.5f)
+                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                                         )
                                         Text(
                                             text = nextSong.title,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
-                                            color = Color.White,
+                                            color = MaterialTheme.colorScheme.onBackground,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = nextSong.artists,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.6f),
+                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -545,12 +545,12 @@ fun NowPlayingScreen(
                                         Text(
                                             text = "Up Next",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White.copy(alpha = 0.5f)
+                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                                         )
                                         Text(
                                             text = "End of queue",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = Color.White.copy(alpha = 0.4f)
+                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
                                         )
                                     }
                                 }
@@ -559,7 +559,7 @@ fun NowPlayingScreen(
                                     Icon(
                                         painter = painterResource(R.drawable.song_shuffle),
                                         contentDescription = "Shuffle",
-                                        tint = if (playbackViewModel.isShuffleOn) Color.White else Color.White.copy(alpha = 0.4f),
+                                        tint = if (playbackViewModel.isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -568,7 +568,7 @@ fun NowPlayingScreen(
                                     Icon(
                                         painter = painterResource(R.drawable.chevron_right),
                                         contentDescription = "More",
-                                        tint = Color.White.copy(alpha = 0.6f),
+                                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -578,7 +578,7 @@ fun NowPlayingScreen(
                         Text(
                             text = if (currentQueueIndex >= 0) "Song ${currentQueueIndex + 1} of ${queue.size}" else "",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.4f),
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 12.dp),
@@ -599,7 +599,7 @@ fun NowPlayingScreen(
                                 Text(
                                     text = currentSong?.year ?: "N/A",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.7f),
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                                     textAlign = TextAlign.Center
                                 )
 
@@ -612,7 +612,7 @@ fun NowPlayingScreen(
                                     Text(
                                         text = "Disc ${currentSong?.discNumber ?: "1"} • Track ${currentSong?.trackNumber ?: "1"}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.5f)
+                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                                     )
                                 }
 
@@ -621,7 +621,7 @@ fun NowPlayingScreen(
                                 Text(
                                     text = "$fileSizeString • ${formatTime(currentSong?.duration ?: 0L)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.3f),
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f),
                                     textAlign = TextAlign.Center,
                                     lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified
                                 )
@@ -656,7 +656,7 @@ fun NowPlayingScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.chevron_left),
                                     contentDescription = "Back to player",
-                                    tint = Color.White.copy(alpha = 0.7f)
+                                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                                 )
                             }
 
@@ -665,7 +665,7 @@ fun NowPlayingScreen(
                                     TextButton(onClick = { selectedTab = index }) {
                                         Text(
                                             text = title,
-                                            color = if (selectedTab == index) Color.White else Color.White.copy(alpha = 0.4f),
+                                            color = if (selectedTab == index) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
                                             fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal
                                         )
                                     }
@@ -679,7 +679,7 @@ fun NowPlayingScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(Color.White.copy(alpha = 0.1f))
+                                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
                         )
 
                         Crossfade(targetState = selectedTab, label = "TabTransition") { tab ->
@@ -703,8 +703,8 @@ fun NowPlayingScreen(
                                                     )
                                                     .clip(RoundedCornerShape(16.dp))
                                                     .background(
-                                                        if (isCurrent) Color.White.copy(alpha = 0.2f)
-                                                        else Color.White.copy(alpha = 0.07f)
+                                                        if (isCurrent) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+                                                        else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f)
                                                     )
                                             ) {
                                                 Row(
@@ -732,7 +732,7 @@ fun NowPlayingScreen(
                                                         ) {
                                                             Icon(
                                                                 painterResource(R.drawable.chevron_up), null,
-                                                                tint = if (upEnabled) Color.White else Color.White.copy(alpha = 0.2f),
+                                                                tint = if (upEnabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
                                                                 modifier = Modifier.size(20.dp)
                                                             )
                                                         }
@@ -753,7 +753,7 @@ fun NowPlayingScreen(
                                                         ) {
                                                             Icon(
                                                                 painterResource(R.drawable.chevron_down), null,
-                                                                tint = if (downEnabled) Color.White else Color.White.copy(alpha = 0.2f),
+                                                                tint = if (downEnabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
                                                                 modifier = Modifier.size(20.dp)
                                                             )
                                                         }
@@ -776,7 +776,7 @@ fun NowPlayingScreen(
                                                         Icon(
                                                             painterResource(R.drawable.options_delete),
                                                             contentDescription = "Remove",
-                                                            tint = Color.White.copy(alpha = 0.5f),
+                                                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                                             modifier = Modifier.size(24.dp)
                                                         )
                                                     }
@@ -792,7 +792,7 @@ fun NowPlayingScreen(
                                     ) {
                                         Text("Lyrics coming soon...",
                                              style = MaterialTheme.typography.bodyLarge,
-                                             color = Color.White.copy(alpha = 0.6f)
+                                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                                         )
                                     }
                                 }
@@ -804,19 +804,19 @@ fun NowPlayingScreen(
                                                 .verticalScroll(detailsScrollState)
                                                 .padding(24.dp)
                                         ) {
-                                            Text("Title: ${currentSong?.title ?: "Unknown"}", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                                            Text("Album: ${currentSong?.album ?: "Unknown"} • ${currentSong?.albumArtists ?: "Unknown"}", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                                            Text("Artist: ${currentSong?.artists ?: "Unknown"}", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                                            Text("Title: ${currentSong?.title ?: "Unknown"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
+                                            Text("Album: ${currentSong?.album ?: "Unknown"} • ${currentSong?.albumArtists ?: "Unknown"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
+                                            Text("Artist: ${currentSong?.artists ?: "Unknown"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
                                             Spacer(Modifier.height(4.dp))
                                             MetadataRow("Year", currentSong?.year ?: "N/A")
                                             MetadataRow("Duration", formatTime(currentSong?.duration ?: 0L))
                                             MetadataRow("Disc", "${currentSong?.discNumber ?: 1}")
                                             MetadataRow("Track", "${currentSong?.trackNumber ?: 1}")
                                             Spacer(Modifier.height(16.dp))
-                                            Text("Technical Details", color = Color.White.copy(alpha = 0.5f), style = MaterialTheme.typography.labelMedium)
+                                            Text("Technical Details", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f), style = MaterialTheme.typography.labelMedium)
                                             Spacer(Modifier.height(4.dp))
-                                            Text("Size: $fileSizeString", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.5f))
-                                            Text("Path: ${currentSong?.filePath}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.5f))
+                                            Text("Size: $fileSizeString", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
+                                            Text("Path: ${currentSong?.filePath}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
                                         }
                                     }
                                 }

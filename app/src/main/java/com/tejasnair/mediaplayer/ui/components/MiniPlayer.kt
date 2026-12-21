@@ -91,7 +91,7 @@ fun MiniPlayer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.65f))
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.65f))
             )
 
             Row(
@@ -122,7 +122,7 @@ fun MiniPlayer(
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         modifier = Modifier.basicMarquee(),
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
 
                     Spacer(modifier = Modifier.height(2.dp))
@@ -138,7 +138,7 @@ fun MiniPlayer(
                             Text(
                                 text = song.album,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.75f),
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -146,7 +146,7 @@ fun MiniPlayer(
                             Text(
                                 text = song.artists,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.65f),
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -161,8 +161,8 @@ fun MiniPlayer(
                             .fillMaxWidth()
                             .height(2.dp)
                             .clip(CircleShape),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.2f),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
                         drawStopIndicator = {}
                     )
                 }
@@ -185,7 +185,7 @@ fun MiniPlayer(
                                 }
                             ),
                             contentDescription = "Repeat",
-                            tint = Color.White.copy(alpha = 0.6f),
+                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -195,7 +195,7 @@ fun MiniPlayer(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(Color.White, CircleShape)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
                             .clip(CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -210,7 +210,7 @@ fun MiniPlayer(
                                     else R.drawable.song_play
                                 ),
                                 contentDescription = "Play/Pause",
-                                tint = Color.Black,
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

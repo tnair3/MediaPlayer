@@ -33,13 +33,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.*
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.navigation.NavController
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.launch
@@ -57,6 +53,7 @@ import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import java.io.File
 import java.util.UUID
 
@@ -581,8 +578,8 @@ fun LibraryScreen(
                                                                     path = leftPath,
                                                                     brush = Brush.horizontalGradient(
                                                                         colors = listOf(
-                                                                            Color(0xFFFF2A6D).copy(alpha = 0.4f),
-                                                                            Color(0xFFE91E63).copy(alpha = 0.2f),
+                                                                            FavouritePink.copy(alpha = 0.4f),
+                                                                            FavouritePink.copy(alpha = 0.2f),
                                                                             Color.Transparent
                                                                         ),
                                                                         startX = 0f,
@@ -617,8 +614,8 @@ fun LibraryScreen(
                                                                     brush = Brush.horizontalGradient(
                                                                         colors = listOf(
                                                                             Color.Transparent,
-                                                                            Color(0xFFE91E63).copy(alpha = 0.2f),
-                                                                            Color(0xFFFF2A6D).copy(alpha = 0.4f)
+                                                                            FavouritePink.copy(alpha = 0.2f),
+                                                                            FavouritePink.copy(alpha = 0.4f)
                                                                         ),
                                                                         startX = size.width - gradientWidth,
                                                                         endX = size.width
