@@ -68,8 +68,7 @@ fun ExpandingPlayerBound(
                     NowPlayingScreen(
                         libraryViewModel = libraryViewModel,
                         playbackViewModel = playbackViewModel,
-                        onBackClick = onClose,
-                        expansionFraction = state.expansion
+                        onBackClick = onClose
                     )
                 }
             }
