@@ -45,10 +45,12 @@ import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.FilterRow
+import com.tejasnair.mediaplayer.ui.components.HeaderButton
+import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.PageHeader
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.SortOption
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
-import com.tejasnair.mediaplayer.ui.components.TopNavigation
 import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
@@ -286,13 +288,17 @@ fun LibraryScreen(
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TopNavigation(
-                    title = "Library",
-                    onFavouriteClick = { navController.navigate("favourites") },
-                    onVinylClick = { navController.navigate("vinyls") },
-                    onRecordedClick = { navController.navigate("record") },
-                    onUploadClick = { navController.navigate("upload") },
-                    onSettingsClick = { navController.navigate("settings") }
+                PageHeader(
+                    path = "~/library",
+                    title = "your ${options[currentPage].lowercase()}",
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    actions = {
+                        HeaderButton(
+                            iconRes = R.drawable.nav_vinyl,
+                            contentDescription = "Vinyls",
+                            onClick = { navController.navigate("vinyls") }
+                        )
+                    }
                 )
 
                 if (songs.isNotEmpty()) {
@@ -503,13 +509,6 @@ fun LibraryScreen(
                 if (songs.isEmpty()) {
                     EmptyLibrary(R.drawable.disp_empty_library, "Library is Empty", "Upload media to listen")
                 } else {
-                    val isPlayerActive = playbackViewModel.currentSongId != null
-
-                    val bottomPaddingDp = WindowInsets.navigationBars
-                        .asPaddingValues()
-                        .calculateBottomPadding()
-                    val totalBottomPadding = if (isPlayerActive) bottomPaddingDp + 84.dp else bottomPaddingDp
-
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
@@ -524,7 +523,7 @@ fun LibraryScreen(
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
                                         contentPadding = PaddingValues(
-                                            bottom = totalBottomPadding,
+                                            bottom = LocalDockPadding.current,
                                             top = 0.dp,
                                             start = 0.dp,
                                             end = 0.dp
@@ -670,7 +669,7 @@ fun LibraryScreen(
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
                                         contentPadding = PaddingValues(
-                                            bottom = totalBottomPadding,
+                                            bottom = LocalDockPadding.current,
                                             top = 0.dp,
                                             start = 0.dp,
                                             end = 0.dp
@@ -724,7 +723,7 @@ fun LibraryScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(
-                                        bottom = totalBottomPadding,
+                                        bottom = LocalDockPadding.current,
                                         top = 0.dp,
                                         start = 0.dp,
                                         end = 0.dp

@@ -30,6 +30,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
+import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.SongRow
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
@@ -137,7 +138,9 @@ fun PlaylistScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -476,13 +479,10 @@ fun PlaylistScreen(
                         secondaryText = "Add songs from the library"
                     )
                 } else {
-                    val isPlayerActive = playbackViewModel.currentSongId != null
-                    val totalBottomPadding = if (isPlayerActive) 64.dp else 0.dp
-
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            bottom = totalBottomPadding,
+                            bottom = LocalDockPadding.current,
                             top = 0.dp,
                             start = 0.dp,
                             end = 0.dp

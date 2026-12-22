@@ -1,140 +1,75 @@
 package com.tejasnair.mediaplayer.ui.components
 
-import android.annotation.SuppressLint
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.screens.NowPlayingScreen
 import com.tejasnair.mediaplayer.ui.theme.PlayerTheme
-import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-@SuppressLint("ConfigurationScreenWidthHeight")
+/** The full player, which slides up over everything else. [BottomDock] shows the small one. */
 @Composable
 fun ExpandingPlayerBound(
-    song: Song,
-    isExpanded: Boolean,
-    onExpandToggle: (Boolean) -> Unit,
+    state: PlayerSheetState,
+    onClose: () -> Unit,
     playbackViewModel: PlaybackViewModel,
     libraryViewModel: LibraryViewModel
 ) {
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val isVisible by remember(state) { derivedStateOf { state.expansion > 0f } }
 
-    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-    val miniPlayerHeightPx = with(density) { 96.dp.toPx() }
-    val collapsedOffsetY = screenHeightPx - miniPlayerHeightPx
-
-    val animatedOffset = remember { Animatable(collapsedOffsetY) }
-
-    val fraction by remember {
-        derivedStateOf {
-            ((collapsedOffsetY - animatedOffset.value) / collapsedOffsetY).coerceIn(0f, 1f)
+    // Only added while open, so it comes before any back handling on the page underneath
+    if (state.target == PlayerPosition.OPEN) {
+        PredictiveBackHandler { gesture ->
+            try {
+                gesture.collect { event -> state.previewBack(event.progress) }
+                onClose()
+            } catch (e: CancellationException) {
+                scope.launch { state.moveTo(PlayerPosition.OPEN) }
+                throw e
+            }
         }
-    }
-
-    LaunchedEffect(isExpanded) {
-        val target = if (isExpanded) 0f else collapsedOffsetY
-        animatedOffset.animateTo(
-            targetValue = target,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        )
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .offset { IntOffset(0, animatedOffset.value.roundToInt()) }
-            .draggable(
-                state = rememberDraggableState { delta ->
-                    scope.launch {
-                        animatedOffset.snapTo((animatedOffset.value + delta).coerceIn(0f, collapsedOffsetY))
-                    }
-                },
-                orientation = Orientation.Vertical,
-                onDragStopped = { velocity ->
-                    val shouldExpand = velocity < -500f || (velocity <= 500f && animatedOffset.value < collapsedOffsetY / 2f)
-                    onExpandToggle(shouldExpand)
-
-                    scope.launch {
-                        animatedOffset.animateTo(
-                            targetValue = if (shouldExpand) 0f else collapsedOffsetY,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        )
-                    }
-                }
-            )
-            .background(Color.Transparent)
+            .onSizeChanged { state.travelPx = it.height.toFloat().coerceAtLeast(1f) }
     ) {
-        BackHandler(enabled = isExpanded) {
-            onExpandToggle(false)
-        }
-
-        if (fraction > 0.01f) {
+        if (isVisible) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = fraction }
+                    .offset { IntOffset(0, ((1f - state.expansion) * state.travelPx).roundToInt()) }
+                    .playerDrag(state, onDismiss = {})
+                    .graphicsLayer {
+                        val corner = (32.dp * (1f - state.expansion)).coerceAtLeast(0.dp)
+                        shape = RoundedCornerShape(topStart = corner, topEnd = corner)
+                        clip = true
+                    }
             ) {
                 PlayerTheme {
                     NowPlayingScreen(
                         libraryViewModel = libraryViewModel,
                         playbackViewModel = playbackViewModel,
-                        onBackClick = { onExpandToggle(false) },
-                        expansionFraction = fraction
-                    )
-                }
-            }
-        }
-
-        if (fraction < 0.99f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .graphicsLayer { alpha = 1f - fraction }
-            ) {
-                SongTheme {
-                    MiniPlayer(
-                        song = song,
-                        isPlaying = playbackViewModel.isPlaying,
-                        onTogglePlay = { playbackViewModel.togglePlayPause() },
-                        onClick = { onExpandToggle(true) },
-                        playbackViewModel = playbackViewModel
+                        onBackClick = onClose,
+                        expansionFraction = state.expansion
                     )
                 }
             }

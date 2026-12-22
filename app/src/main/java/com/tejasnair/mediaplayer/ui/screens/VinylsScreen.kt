@@ -31,6 +31,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Vinyl
 import com.tejasnair.mediaplayer.data.model.VinylSide
+import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.StandardUIBar
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
@@ -53,9 +54,11 @@ fun VinylsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
         ) {
-            Column(modifier = Modifier.padding(bottom = 56.dp, top = 16.dp)) {
+            Column(modifier = Modifier.padding(top = 16.dp)) {
                 StandardUIBar(navController = navController, title = "Vinyls")
                 HorizontalDivider(
                     modifier = Modifier.padding(bottom = 12.dp),
@@ -68,6 +71,7 @@ fun VinylsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(bottom = LocalDockPadding.current),
                     horizontalArrangement = Arrangement.spacedBy(space = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(space = 16.dp)
                 ) {

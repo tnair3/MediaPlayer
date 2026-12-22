@@ -246,7 +246,7 @@ fun NowPlayingScreen(
                                         tint = MaterialTheme.colorScheme.error
                                     ) {
                                         showOptionsMenu = false
-                                        playbackViewModel.stopPlayback()
+                                        playbackViewModel.dismissQueue()
                                         onBackClick()
                                     }
                                     Spacer(Modifier.height(4.dp))

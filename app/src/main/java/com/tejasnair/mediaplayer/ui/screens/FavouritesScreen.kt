@@ -31,6 +31,7 @@ import kotlin.collections.emptyList
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
+import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
@@ -57,7 +58,9 @@ fun FavouritesScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -84,16 +87,6 @@ fun FavouritesScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        IconButton(
-                            onClick = { navController.navigateUp() }
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.nav_back_arrow),
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -254,12 +247,9 @@ fun FavouritesScreen(
                         )
                     }
                 } else {
-                    val isPlayerActive = playbackViewModel.currentSongId != null
-                    val totalBottomPadding = if (isPlayerActive) 64.dp else 0.dp
-
                     LazyColumn(
                         contentPadding = PaddingValues(
-                            bottom = totalBottomPadding,
+                            bottom = LocalDockPadding.current,
                             top = 0.dp,
                             start = 0.dp,
                             end = 0.dp

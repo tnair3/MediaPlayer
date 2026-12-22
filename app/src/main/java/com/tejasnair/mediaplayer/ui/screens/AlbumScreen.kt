@@ -43,6 +43,7 @@ import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
 import com.tejasnair.mediaplayer.ui.components.DiscHeader
+import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.drawScrollbar
 import com.tejasnair.mediaplayer.ui.components.SongRow
 import com.tejasnair.mediaplayer.ui.components.SongSheet
@@ -494,17 +495,10 @@ fun AlbumScreen(
                 launch { heroScale.animateTo(targetValue = 1f, animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)) }
             }
 
-            val isPlayerActive = playbackViewModel.currentSongId != null
-
-            val bottomPaddingDp = WindowInsets.navigationBars
-                .asPaddingValues()
-                .calculateBottomPadding()
-            val totalBottomPadding = if (isPlayerActive) bottomPaddingDp + 84.dp else bottomPaddingDp
-
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = totalBottomPadding)
+                contentPadding = PaddingValues(bottom = LocalDockPadding.current)
             ) {
                 item(key = "hero") {
                     Box(

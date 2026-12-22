@@ -35,6 +35,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.VinylSide
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
+import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.StyledButton
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.VinylDetailsView
@@ -541,7 +542,14 @@ fun VinylDetailsScreen(
             isEditSongsMode = false
         }
 
-        Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
+                .padding(bottom = LocalDockPadding.current)
+        ) {
             Crossfade(targetState = showSongsView, label = "vinylDetailsCrossfade") { isSongsView ->
                 if (isSongsView) {
                     Box(modifier = Modifier.fillMaxSize()) {

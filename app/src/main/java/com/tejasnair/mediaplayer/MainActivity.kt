@@ -12,35 +12,61 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import com.tejasnair.mediaplayer.data.local.database.MusicDatabase
+import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
+import com.tejasnair.mediaplayer.ui.components.BottomDock
 import com.tejasnair.mediaplayer.ui.components.ExpandingPlayerBound
+import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.PlayerPosition
 import com.tejasnair.mediaplayer.ui.components.UploadToast
+import com.tejasnair.mediaplayer.ui.components.dockPadding
+import com.tejasnair.mediaplayer.ui.components.rememberPlayerSheetState
+import com.tejasnair.mediaplayer.ui.navigation.BottomTab
+import com.tejasnair.mediaplayer.ui.navigation.openTab
+import com.tejasnair.mediaplayer.ui.navigation.pageEnter
+import com.tejasnair.mediaplayer.ui.navigation.pageExit
+import com.tejasnair.mediaplayer.ui.navigation.showsDock
 import com.tejasnair.mediaplayer.ui.screens.*
 import com.tejasnair.mediaplayer.ui.theme.MediaPlayerTheme
 import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
 import com.tejasnair.mediaplayer.ui.viewmodel.*
+
+private const val UNDO_MILLIS = 5_000L
 
 class MainActivity : ComponentActivity() {
 
@@ -87,8 +113,40 @@ class MainActivity : ComponentActivity() {
                 currentSongId?.let { id -> libraryViewModel.getSong(id) } ?: flowOf(null)
             }.collectAsState(initial = null)
 
-            var isPlayerExpanded by remember { mutableStateOf(false) }
-            val openPlayer = { isPlayerExpanded = true }
+            val scope = rememberCoroutineScope()
+            val sheetState = rememberPlayerSheetState()
+            val hasSong = currentSongId != null
+            val openPlayer: () -> Unit = { scope.launch { sheetState.moveTo(PlayerPosition.OPEN) } }
+            val closePlayer: () -> Unit = {
+                // With nothing left to play it slides all the way out, which the effect below does
+                if (playbackViewModel.currentSongId != null) {
+                    scope.launch { sheetState.moveTo(PlayerPosition.MINI) }
+                }
+            }
+
+            LaunchedEffect(hasSong) {
+                if (!hasSong) sheetState.moveTo(PlayerPosition.DISMISSED)
+                else if (sheetState.target == PlayerPosition.DISMISSED) sheetState.moveTo(PlayerPosition.MINI)
+            }
+
+            // Kept after the queue is cleared, so the song stays visible while it slides away
+            var lastSong by remember { mutableStateOf<Song?>(null) }
+            LaunchedEffect(currentSong) { currentSong?.let { lastSong = it } }
+
+            val canUndo = playbackViewModel.canUndoDismiss
+            val accessibilityManager = LocalAccessibilityManager.current
+            LaunchedEffect(canUndo) {
+                if (!canUndo) return@LaunchedEffect
+                // Longer for people who have asked Android for more time to respond
+                val timeout = accessibilityManager?.calculateRecommendedTimeoutMillis(
+                    originalTimeoutMillis = UNDO_MILLIS,
+                    containsText = true,
+                    containsControls = true
+                ) ?: UNDO_MILLIS
+                delay(timeout.milliseconds)
+                playbackViewModel.forgetDismissedQueue()
+            }
+
             val uploadProgress by uploadViewModel.uploadProgress.collectAsState()
 
             val savedAppearance by settingsViewModel.appearance.collectAsState()
@@ -100,76 +158,101 @@ class MainActivity : ComponentActivity() {
                 songSeed = if (currentSongId == null) null else artworkSeed
             ) {
                 val navController = rememberNavController()
+                val currentEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = currentEntry?.destination?.route
+
+                // Album and playlist pages belong to the tab they were opened from
+                var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
+                LaunchedEffect(currentRoute) {
+                    BottomTab.fromRoute(currentRoute)?.let { selectedTab = it }
+                }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = "library",
-                        modifier = Modifier.fillMaxSize(),
-                        enterTransition = { slideIntoContainer(towards = AnimatedContentTransitionScope.SlideDirection.Left, animationSpec = tween(300)) },
-                        exitTransition = { slideOutOfContainer(towards = AnimatedContentTransitionScope.SlideDirection.Left, animationSpec = tween(300)) },
-                        popEnterTransition = { slideIntoContainer(towards = AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(300)) },
-                        popExitTransition = { slideOutOfContainer(towards = AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(300)) },
-                        predictivePopEnterTransition = { slideIntoContainer(towards = AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(300)) },
-                        predictivePopExitTransition = { slideOutOfContainer(towards = AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(300)) }
+                    CompositionLocalProvider(LocalDockPadding provides dockPadding(sheetState, hasSong)) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = BottomTab.HOME.route,
+                            modifier = Modifier.fillMaxSize(),
+                            enterTransition = { pageEnter(SlideDirection.Left) },
+                            exitTransition = { pageExit(SlideDirection.Left) },
+                            popEnterTransition = { pageEnter(SlideDirection.Right) },
+                            popExitTransition = { pageExit(SlideDirection.Right) },
+                            predictivePopEnterTransition = { pageEnter(SlideDirection.Right) },
+                            predictivePopExitTransition = { pageExit(SlideDirection.Right) }
+                        ) {
+                            composable("home") { HomeScreen(libraryViewModel, navController) }
+                            composable("library") { LibraryScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
+                            composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, navController) }
+                            composable("upload") { UploadScreen(navController, uploadViewModel) }
+                            composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
+                            composable("vinyls") { VinylsScreen(navController = navController, libraryViewModel = libraryViewModel) }
+                            composable(
+                                route = "vinyl/{vinylId}",
+                                arguments = listOf(navArgument(name = "vinylId") { type = NavType.StringType })
+                            ) { backStackEntry ->
+                                val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
+                                VinylDetailsScreen(
+                                    vinylId = vinylId,
+                                    libraryViewModel = libraryViewModel,
+                                    playbackViewModel = playbackViewModel,
+                                    navController = navController,
+                                    onOpenPlayer = openPlayer
+                                )
+                            }
+                            composable(
+                                route = "album/{albumName}/{albumArtist}",
+                                arguments = listOf(
+                                    navArgument("albumName") { type = NavType.StringType },
+                                    navArgument("albumArtist") { type = NavType.StringType }
+                                )
+                            ) { backStackEntry ->
+                                val name = backStackEntry.arguments?.getString("albumName") ?: ""
+                                val artist = backStackEntry.arguments?.getString("albumArtist") ?: ""
+                                AlbumScreen(name, artist, libraryViewModel, playbackViewModel, navController, openPlayer)
+                            }
+                            composable(
+                                route = "playlist/{playlistId}",
+                                arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
+                            ) { backStackEntry ->
+                                val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
+                                PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, openPlayer)
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showsDock(currentRoute),
+                        enter = slideInVertically { it } + fadeIn(),
+                        exit = slideOutVertically { it } + fadeOut(),
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
-                        composable("library") { LibraryScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
-                        composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, navController) }
-                        composable("upload") { UploadScreen(navController, uploadViewModel) }
-                        composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
-                        composable("vinyls") { VinylsScreen(navController = navController, libraryViewModel = libraryViewModel) }
-                        composable(
-                            route = "vinyl/{vinylId}",
-                            arguments = listOf(navArgument(name = "vinylId") { type = NavType.StringType })
-                        ) { backStackEntry ->
-                            val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
-                            VinylDetailsScreen(
-                                vinylId = vinylId,
-                                libraryViewModel = libraryViewModel,
-                                playbackViewModel = playbackViewModel,
-                                navController = navController,
-                                onOpenPlayer = openPlayer
-                            )
-                        }
-                        composable("record") { RecordScreen(navController) }
-                        composable(
-                            route = "album/{albumName}/{albumArtist}",
-                            arguments = listOf(
-                                navArgument("albumName") { type = NavType.StringType },
-                                navArgument("albumArtist") { type = NavType.StringType }
-                            )
-                        ) { backStackEntry ->
-                            val name = backStackEntry.arguments?.getString("albumName") ?: ""
-                            val artist = backStackEntry.arguments?.getString("albumArtist") ?: ""
-                            AlbumScreen(name, artist, libraryViewModel, playbackViewModel, navController, openPlayer)
-                        }
-                        composable(
-                            route = "playlist/{playlistId}",
-                            arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
-                        ) { backStackEntry ->
-                            val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
-                            PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, openPlayer)
-                        }
+                        BottomDock(
+                            song = currentSong ?: lastSong,
+                            hasSong = hasSong,
+                            sheetState = sheetState,
+                            selectedTab = selectedTab,
+                            onTabSelected = { tab ->
+                                navController.openTab(tab, current = selectedTab)
+                                selectedTab = tab
+                            },
+                            onOpenPlayer = openPlayer,
+                            onDismissQueue = playbackViewModel::dismissQueue,
+                            showUndo = canUndo,
+                            onUndo = playbackViewModel::undoDismiss,
+                            playbackViewModel = playbackViewModel
+                        )
                     }
 
-                    val navBackStackEntry by navController.currentBackStackEntryAsState()
-                    val currentRoute = navBackStackEntry?.destination?.route
-
-                    currentSong?.let { song ->
-                        if (currentRoute != "upload" && currentRoute != "settings") {
-                            ExpandingPlayerBound(
-                                song = song,
-                                isExpanded = isPlayerExpanded,
-                                onExpandToggle = { isPlayerExpanded = it },
-                                playbackViewModel = playbackViewModel,
-                                libraryViewModel = libraryViewModel
-                            )
-                        }
-                    }
+                    ExpandingPlayerBound(
+                        state = sheetState,
+                        onClose = closePlayer,
+                        playbackViewModel = playbackViewModel,
+                        libraryViewModel = libraryViewModel
+                    )
 
                     UploadToast(progress = uploadProgress)
                 }
