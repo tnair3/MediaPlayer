@@ -8,6 +8,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -87,11 +88,16 @@ fun rememberCoverFlight(key: String, corner: Dp, otherCorner: Dp, isOpened: Bool
     if (isOpened) SideEffect { flights.openedKey = key }
 
     // Only the cover that is moving changes its corners, not the rest of the library
-    val startCorner = if (isOpened || flights.openedKey == key) otherCorner else corner
-    val movingCorner by page.transition.animateDp(
-        transitionSpec = { flightTiming(isGoingBack = !isOpened) },
+    val transition = page.transition
+    val isMoving = isOpened || flights.openedKey == key
+    if (!isOpened && isMoving && transition.currentState == transition.targetState) {
+        SideEffect { flights.openedKey = null } // It has landed
+    }
+    val movingCorner by transition.animateDp(
+        // The page counts as changing until everything on it is done, so covers staying put take no time
+        transitionSpec = { if (isMoving) flightTiming(isGoingBack = !isOpened) else snap() },
         label = "coverCorner"
-    ) { state -> if (state == EnterExitState.PreEnter) startCorner else corner }
+    ) { state -> if (isMoving && state == EnterExitState.PreEnter) otherCorner else corner }
 
     val modifier = with(flights.scope) {
         Modifier.sharedElement(rememberSharedContentState(key), page, boundsTransform = FlightPath)

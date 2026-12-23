@@ -14,6 +14,7 @@ import androidx.navigation.NavBackStackEntry
 private const val SLIDE_MILLIS = 300
 private const val TAB_MILLIS = 280
 private const val COVER_FADE_MILLIS = 320
+private const val BACK_ENTER_MILLIS = 160
 
 /**
  * Going back builds the page below again, which can hold up the first few frames. Waiting this long
@@ -53,9 +54,13 @@ private typealias PageTransition = AnimatedContentTransitionScope<NavBackStackEn
 private val PageTransition.from get() = initialState.destination.route
 private val PageTransition.to get() = targetState.destination.route
 
-// Only the page on top fades, over the other one at full strength. Fading both at once would let the
-// dark window show through halfway, which looks like a flash. A new page opens on top, and going
-// back uncovers the one below.
+// The new page is usually on top, but not if it was still leaving when it was opened again: then it
+// keeps its old place, underneath. So both pages fade, but the old one only starts once the new one is
+// mostly there. That looks the same either way up, and the dark window never shows through between them.
+
+/** For a page that something else is replacing. */
+private fun fadeAway(newPageMillis: Int): ExitTransition =
+    fadeOut(tween(durationMillis = newPageMillis * 2 / 3, delayMillis = newPageMillis / 2))
 
 internal fun PageTransition.openEnter(): EnterTransition = when (pageMove(from, to)) {
     PageMove.TAB -> {
@@ -67,12 +72,14 @@ internal fun PageTransition.openEnter(): EnterTransition = when (pageMove(from, 
 }
 
 internal fun PageTransition.openExit(): ExitTransition = when (pageMove(from, to)) {
-    PageMove.TAB, PageMove.COVER -> ExitTransition.KeepUntilTransitionsFinished
+    PageMove.TAB -> fadeAway(TAB_MILLIS)
+    PageMove.COVER -> fadeAway(COVER_FADE_MILLIS)
     PageMove.SLIDE -> slideOutOfContainer(towards = SlideDirection.Left, animationSpec = tween(SLIDE_MILLIS))
 }
 
 internal fun PageTransition.backEnter(): EnterTransition = when (pageMove(from, to)) {
-    PageMove.TAB, PageMove.COVER -> EnterTransition.None
+    // Ready before the page above has faded much
+    PageMove.TAB, PageMove.COVER -> fadeIn(tween(BACK_ENTER_MILLIS))
     PageMove.SLIDE -> slideIntoContainer(towards = SlideDirection.Right, animationSpec = tween(SLIDE_MILLIS))
 }
 
