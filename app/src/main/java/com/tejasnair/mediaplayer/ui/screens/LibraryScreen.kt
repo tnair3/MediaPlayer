@@ -76,9 +76,10 @@ fun LibraryScreen(
     val songs by libraryViewModel.allSongs.collectAsState()
     val albums by libraryViewModel.albums.collectAsState()
     val playlists by libraryViewModel.allPlaylists.collectAsState()
-    val isEmpty = songs.isEmpty() && playlists.isEmpty()
+    val vinyls by libraryViewModel.allVinyls.collectAsState()
+    val isEmpty = songs.isEmpty() && playlists.isEmpty() && vinyls.isEmpty()
 
-    val options = listOf("Songs", "Albums", "Playlists")
+    val options = listOf("Songs", "Albums", "Playlists", "Vinyls")
     val focusManager = LocalFocusManager.current
     val pagerState = rememberPagerState(pageCount = { options.size })
     val coroutineScope = rememberCoroutineScope()
@@ -151,6 +152,14 @@ fun LibraryScreen(
             else -> filtered.sortedBy { it.playlistName.lowercase() }
         }
         if (playlistSort.ascending) sorted else sorted.reversed()
+    }
+
+    val filteredVinyls = remember(searchQuery, vinyls) {
+        if (searchQuery.isBlank()) vinyls
+        else vinyls.filter {
+            it.vinyl.title.contains(searchQuery, ignoreCase = true) ||
+                    it.vinyl.artist.orEmpty().contains(searchQuery, ignoreCase = true)
+        }
     }
 
     // Create Playlist dialog
@@ -276,11 +285,6 @@ fun LibraryScreen(
                     title = "your ${options[currentPage].lowercase()}",
                     modifier = Modifier.padding(top = 8.dp),
                     actions = {
-                        HeaderButton(
-                            iconRes = R.drawable.nav_vinyl,
-                            contentDescription = "Vinyls",
-                            onClick = { navController.navigate("vinyls") }
-                        )
                         if (!isEmpty) {
                             HeaderButton(
                                 iconRes = if (showSearch) R.drawable.close else R.drawable.search,
@@ -316,7 +320,8 @@ fun LibraryScreen(
                         count = when (currentPage) {
                             0 -> countOf(filteredSongs.size, "song")
                             1 -> countOf(filteredAlbums.size, "album")
-                            else -> countOf(filteredPlaylists.size, "playlist")
+                            2 -> countOf(filteredPlaylists.size, "playlist")
+                            else -> countOf(filteredVinyls.size, "record")
                         }
                     ) {
                         when (currentPage) {
@@ -723,6 +728,7 @@ fun LibraryScreen(
                                     }
                                 }
                             }
+                            3 -> VinylsTab(filteredVinyls, navController, libraryViewModel)
                         }
                     }
                 }

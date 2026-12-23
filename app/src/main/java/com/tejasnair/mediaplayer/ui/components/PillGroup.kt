@@ -26,7 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** A row of choices where the selected one rounds out into a full pill. */
+/**
+ * A row of choices where the selected one rounds out into a full pill. With [fitLabels], longer
+ * labels get wider pills, so more of them fit in a row.
+ */
 @Composable
 fun PillGroup(
     options: List<String>,
@@ -36,7 +39,8 @@ fun PillGroup(
     selectedColour: Color = MaterialTheme.colorScheme.primary,
     onSelectedColour: Color = MaterialTheme.colorScheme.onPrimary,
     textStyle: TextStyle = MaterialTheme.typography.labelLarge,
-    role: Role = Role.RadioButton
+    role: Role = Role.RadioButton,
+    fitLabels: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -55,7 +59,7 @@ fun PillGroup(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(if (fitLabels) label.length + 2f else 1f)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(corner))
                     .background(background)

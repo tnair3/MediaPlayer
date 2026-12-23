@@ -192,7 +192,6 @@ class MainActivity : ComponentActivity() {
                             composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, navController) }
                             composable("upload") { UploadScreen(navController, uploadViewModel) }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
-                            composable("vinyls") { VinylsScreen(navController = navController, libraryViewModel = libraryViewModel) }
                             composable(
                                 route = "vinyl/{vinylId}",
                                 arguments = listOf(navArgument(name = "vinylId") { type = NavType.StringType })
