@@ -29,10 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.*
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.navigation.NavController
-import androidx.compose.ui.graphics.Path
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.launch
@@ -49,16 +46,12 @@ import com.tejasnair.mediaplayer.ui.components.LibrarySort
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.PageHeader
 import com.tejasnair.mediaplayer.ui.components.ShufflePill
-import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.SortOption
 import com.tejasnair.mediaplayer.ui.components.SortPill
-import com.tejasnair.mediaplayer.ui.components.formatTime
-import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
-import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import java.io.File
 import java.util.UUID
 
@@ -83,9 +76,6 @@ fun LibraryScreen(
     val focusManager = LocalFocusManager.current
     val pagerState = rememberPagerState(pageCount = { options.size })
     val coroutineScope = rememberCoroutineScope()
-
-    var selectedSongId by remember { mutableStateOf<String?>(null) }
-    val selectedSong by remember { derivedStateOf { songs.find { it.songId == selectedSongId } } }
 
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -357,146 +347,7 @@ fun LibraryScreen(
                                 if (filteredSongs.isEmpty()) {
                                     EmptyTab("songs", searchQuery)
                                 } else {
-                                    LazyColumn(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(
-                                            bottom = LocalDockPadding.current,
-                                            top = 0.dp,
-                                            start = 0.dp,
-                                            end = 0.dp
-                                        )
-                                    ) {
-                                        items(filteredSongs) { item ->
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable { selectedSongId = item.songId }
-                                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                                            ) {
-                                                val containerShape = RoundedCornerShape(12.dp)
-
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(containerShape)
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                                                        .drawWithContent {
-                                                            drawContent()
-                                                            if (item.isFavourite) {
-                                                                val gradientWidth = 20.dp.toPx()
-                                                                val cornerRadius = 12.dp.toPx()
-
-                                                                val leftPath = Path().apply {
-                                                                    moveTo(0f, 0f)
-                                                                    lineTo(gradientWidth, 0f)
-
-                                                                    cubicTo(
-                                                                        gradientWidth - cornerRadius, 0f,
-                                                                        gradientWidth - cornerRadius, cornerRadius,
-                                                                        gradientWidth - cornerRadius, cornerRadius
-                                                                    )
-
-                                                                    lineTo(gradientWidth - cornerRadius, size.height - cornerRadius)
-
-                                                                    cubicTo(
-                                                                        gradientWidth - cornerRadius, size.height - cornerRadius,
-                                                                        gradientWidth - cornerRadius, size.height,
-                                                                        gradientWidth, size.height
-                                                                    )
-
-                                                                    lineTo(0f, size.height)
-                                                                    close()
-                                                                }
-
-                                                                drawPath(
-                                                                    path = leftPath,
-                                                                    brush = Brush.horizontalGradient(
-                                                                        colors = listOf(
-                                                                            FavouritePink.copy(alpha = 0.4f),
-                                                                            FavouritePink.copy(alpha = 0.2f),
-                                                                            Color.Transparent
-                                                                        ),
-                                                                        startX = 0f,
-                                                                        endX = gradientWidth
-                                                                    )
-                                                                )
-
-                                                                val rightPath = Path().apply {
-                                                                    moveTo(size.width, 0f)
-                                                                    lineTo(size.width - gradientWidth, 0f)
-
-                                                                    cubicTo(
-                                                                        size.width - gradientWidth + cornerRadius, 0f,
-                                                                        size.width - gradientWidth + cornerRadius, cornerRadius,
-                                                                        size.width - gradientWidth + cornerRadius, cornerRadius
-                                                                    )
-
-                                                                    lineTo(size.width - gradientWidth + cornerRadius, size.height - cornerRadius)
-
-                                                                    cubicTo(
-                                                                        size.width - gradientWidth + cornerRadius, size.height - cornerRadius,
-                                                                        size.width - gradientWidth + cornerRadius, size.height,
-                                                                        size.width - gradientWidth, size.height
-                                                                    )
-
-                                                                    lineTo(size.width, size.height)
-                                                                    close()
-                                                                }
-
-                                                                drawPath(
-                                                                    path = rightPath,
-                                                                    brush = Brush.horizontalGradient(
-                                                                        colors = listOf(
-                                                                            Color.Transparent,
-                                                                            FavouritePink.copy(alpha = 0.2f),
-                                                                            FavouritePink.copy(alpha = 0.4f)
-                                                                        ),
-                                                                        startX = size.width - gradientWidth,
-                                                                        endX = size.width
-                                                                    )
-                                                                )
-                                                            }
-                                                        }
-                                                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                                                ) {
-                                                    AsyncImage(
-                                                        model = item.songArtUri,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
-                                                        contentScale = ContentScale.Crop
-                                                    )
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(item.title, style = MaterialTheme.typography.bodyLarge,
-                                                             fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
-                                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                        ) {
-                                                            Text(
-                                                                text = item.artists,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.weight(1f, fill = false)
-                                                            )
-                                                            Text(
-                                                                modifier = Modifier.padding(end = 8.dp),
-                                                                text = " • ${formatTime(item.duration)}",
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                maxLines = 1
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    SongsTab(filteredSongs, libraryViewModel, playbackViewModel, navController, onOpenPlayer)
                                 }
                             }
                             1 -> {
@@ -733,20 +584,6 @@ fun LibraryScreen(
                     }
                 }
             }
-        }
-
-        selectedSong?.let { song ->
-            SongSheet(
-                song = song,
-                playlist = filteredSongs,
-                source = QueueSource.Library,
-                playbackViewModel = playbackViewModel,
-                libraryViewModel = libraryViewModel,
-                onDelete = { libraryViewModel.deleteSong(it) },
-                onDismiss = { selectedSongId = null },
-                onOpenPlayer = onOpenPlayer,
-                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
-            )
         }
     }
 }
