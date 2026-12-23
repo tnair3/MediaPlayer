@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +72,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -164,7 +167,9 @@ private fun readSampleRate(filePath: String): Int? {
 fun NowPlayingScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    artworkAlpha: () -> Float = { 1f },
+    onArtworkPositioned: (LayoutCoordinates?) -> Unit = {}
 ) {
     val allSongs by libraryViewModel.allSongs.collectAsState()
     val currentSong = allSongs.find { it.songId == playbackViewModel.currentSongId }
@@ -208,7 +213,9 @@ fun NowPlayingScreen(
                     libraryViewModel = libraryViewModel,
                     playbackViewModel = playbackViewModel,
                     onClose = onBackClick,
-                    onOpenQueue = { showQueue = true }
+                    onOpenQueue = { showQueue = true },
+                    artworkAlpha = artworkAlpha,
+                    onArtworkPositioned = onArtworkPositioned
                 )
             }
         }
@@ -321,7 +328,9 @@ private fun PlayerPage(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     onClose: () -> Unit,
-    onOpenQueue: () -> Unit
+    onOpenQueue: () -> Unit,
+    artworkAlpha: () -> Float,
+    onArtworkPositioned: (LayoutCoordinates?) -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -352,7 +361,12 @@ private fun PlayerPage(
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            Artwork(song = song, playbackViewModel = playbackViewModel)
+            Artwork(
+                song = song,
+                playbackViewModel = playbackViewModel,
+                artworkAlpha = artworkAlpha,
+                onPositioned = onArtworkPositioned
+            )
 
             SongInfo(
                 song = song,
@@ -460,8 +474,17 @@ internal fun PlayerRoundButton(iconRes: Int, contentDescription: String, onClick
 
 /** Double tap either side to skip 10 seconds. Swipe sideways to change song. */
 @Composable
-private fun ColumnScope.Artwork(song: Song?, playbackViewModel: PlaybackViewModel) {
+private fun ColumnScope.Artwork(
+    song: Song?,
+    playbackViewModel: PlaybackViewModel,
+    artworkAlpha: () -> Float,
+    onPositioned: (LayoutCoordinates?) -> Unit
+) {
     val scope = rememberCoroutineScope()
+
+    // While the queue is open the cover is gone, so there is nothing for it to fly to
+    val reportPosition by rememberUpdatedState(onPositioned)
+    DisposableEffect(Unit) { onDispose { reportPosition(null) } }
     val swipeThreshold = with(LocalDensity.current) { 96.dp.toPx() }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var showSkipBack by remember { mutableStateOf(false) }
@@ -488,9 +511,10 @@ private fun ColumnScope.Artwork(song: Song?, playbackViewModel: PlaybackViewMode
             // Shrinks on short screens so the buttons always fit
             .weight(1f, fill = false)
             .aspectRatio(1f, matchHeightConstraintsFirst = true)
+            .onGloballyPositioned { reportPosition(it) }
             .graphicsLayer {
                 translationX = offsetX
-                alpha = 1f - (abs(offsetX) / (swipeThreshold * 4f)).coerceAtMost(0.5f)
+                alpha = artworkAlpha() * (1f - (abs(offsetX) / (swipeThreshold * 4f)).coerceAtMost(0.5f))
             }
             .shadow(elevation = 18.dp, shape = shape)
             .clip(shape)

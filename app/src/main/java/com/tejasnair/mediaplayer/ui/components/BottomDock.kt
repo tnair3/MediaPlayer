@@ -75,7 +75,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -154,11 +156,12 @@ fun BottomDock(
     }
 
     Box(
-        modifier = modifier.graphicsLayer { alpha = (1f - sheetState.expansion * 4f).coerceIn(0f, 1f) }
+        modifier = modifier
     ) {
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .graphicsLayer { alpha = (1f - sheetState.expansion * 2f).coerceIn(0f, 1f) }
                 .background(
                     Brush.verticalGradient(
                         0f to appColours.background.copy(alpha = 0f),
@@ -187,6 +190,10 @@ fun BottomDock(
 
                 val cardColour = blend(appColours.surface, songColours.surface)
                 val borderColour = blend(appColours.outlineVariant, songColours.outlineVariant)
+                SideEffect {
+                    sheetState.cardColour = cardColour
+                    sheetState.borderColour = borderColour
+                }
 
                 // Two cards that read as one at rest: the tabs card reaches up over a small gap to meet
                 // the song card. Swiping pinches them at the seam until they part as two pills, and the
@@ -194,12 +201,14 @@ fun BottomDock(
                 val density = LocalDensity.current
                 val cornerPx = with(density) { 32.dp.toPx() }
                 val (pinchX, pinchY) = pinchCorner(swipe.progress, cornerPx)
-                val tabsX = pinchX + (cornerPx - pinchX) * sheetState.dismissal
-                val tabsY = pinchY + (cornerPx - pinchY) * sheetState.dismissal
+                // The tabs card's top corners also curve as the player opens and parts from it
+                val parting = maxOf(sheetState.dismissal, (sheetState.expansion / OPEN_SPLIT).coerceAtMost(1f))
+                val tabsX = pinchX + (cornerPx - pinchX) * parting
+                val tabsY = pinchY + (cornerPx - pinchY) * parting
                 val border = BorderStroke(1.dp, borderColour)
 
                 val reach by animateFloatAsState(
-                    targetValue = if (stillJoined(swipe.progress)) 1f else 0f,
+                    targetValue = if (stillJoined(swipe.progress) && sheetState.expansion == 0f) 1f else 0f,
                     animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
                     label = "tabsReach"
                 )
@@ -210,7 +219,7 @@ fun BottomDock(
                     modifier = Modifier.drawWithContent {
                         drawContent()
                         // Hides the two borders along the part of the seam where the cards still touch
-                        if (showsPlayer && sheetState.dismissal < 1f && stillJoined(swipe.progress)) {
+                        if (showsPlayer && sheetState.dismissal < 1f && sheetState.expansion == 0f && stillJoined(swipe.progress)) {
                             val seam = sheetState.miniHeightPx
                             val inset = 1.dp.toPx()
                             val moved = pinchTravel(swipe.progress) * size.width
@@ -235,6 +244,10 @@ fun BottomDock(
                             contentColor = appColours.onBackground,
                             border = border,
                             modifier = Modifier
+                                // The full player grows out of this card, so it needs to know where it is
+                                .onGloballyPositioned { sheetState.miniBounds = it.boundsInRoot() }
+                                // The full player takes this card's place the moment it starts to open
+                                .graphicsLayer { alpha = if (sheetState.expansion > 0f) 0f else 1f }
                                 .playerDrag(sheetState)
                                 .swipeAway(swipe, enabled = hasSong, onSwipedAway = onDismissQueue)
                                 .shrinkAsDismissed(sheetState)
@@ -243,7 +256,8 @@ fun BottomDock(
                                 song = song,
                                 playbackViewModel = playbackViewModel,
                                 onOpenPlayer = onOpenPlayer,
-                                onDismissQueue = onDismissQueue
+                                onDismissQueue = onDismissQueue,
+                                onArtPositioned = { sheetState.miniArtBounds = it }
                             )
                         }
                     }
@@ -257,13 +271,15 @@ fun BottomDock(
                         color = cardColour,
                         contentColor = appColours.onBackground,
                         border = border,
-                        // Reaches up into the gap without taking up any more room
-                        modifier = Modifier.layout { measurable, constraints ->
-                            val placeable = measurable.measure(constraints)
-                            layout(placeable.width, placeable.height - reachPx) {
-                                placeable.place(0, -reachPx)
+                        // Reaches up into the gap without taking up any more room, and drops away as the player opens
+                        modifier = Modifier
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                layout(placeable.width, placeable.height - reachPx) {
+                                    placeable.place(0, -reachPx)
+                                }
                             }
-                        }
+                            .graphicsLayer { translationY = sheetState.expansion * 200.dp.toPx() }
                     ) {
                         Column {
                             Spacer(modifier = Modifier.height(with(density) { reachPx.toDp() }))
@@ -370,12 +386,14 @@ private class SeamShape(
 // Player Half
 
 @Composable
-private fun MiniPlayer(
+internal fun MiniPlayer(
     song: Song?,
     playbackViewModel: PlaybackViewModel,
     onOpenPlayer: () -> Unit,
     onDismissQueue: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showArt: Boolean = true,
+    onArtPositioned: ((Rect) -> Unit)? = null
 ) {
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
@@ -412,6 +430,8 @@ private fun MiniPlayer(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(46.dp)
+                        .then(if (onArtPositioned != null) Modifier.onGloballyPositioned { onArtPositioned(it.boundsInRoot()) } else Modifier)
+                        .graphicsLayer { alpha = if (showArt) 1f else 0f }
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 )

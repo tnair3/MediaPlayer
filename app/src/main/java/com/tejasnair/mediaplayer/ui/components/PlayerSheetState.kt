@@ -18,6 +18,9 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 
 /** The places the player can rest, in order from the top of the screen to below the bottom of it. */
@@ -95,6 +98,64 @@ internal fun stillJoined(progress: Float): Boolean = progress < PINCH_SPLIT
 internal fun partedFade(progress: Float): Float =
     ((progress - PINCH_SPLIT) / (1f - PINCH_SPLIT)).coerceIn(0f, 1f)
 
+/** Where the full player is drawn at one moment of opening: its edges, scale and corners, in pixels. */
+internal data class PlayerFrame(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+    val scale: Float,
+    val corner: Float,
+    val seamCorner: Float
+)
+
+/**
+ * The full player's frame at [expansion], growing from the mini player's card [from] to the whole
+ * of [full]. Its contents are drawn at full size and scaled to the frame's width, so nothing reflows.
+ *
+ * Its top corners start as the card's and square off as it fills the screen. Its bottom corners
+ * start square, where the card meets the tabs, curve as it parts from them, then square off too.
+ */
+internal fun playerFrame(expansion: Float, from: Rect, full: Size, cornerPx: Float): PlayerFrame {
+    val e = expansion.coerceIn(0f, 1f)
+    fun between(start: Float, end: Float) = start + (end - start) * e
+    val width = between(from.width, full.width)
+    return PlayerFrame(
+        left = between(from.left, 0f),
+        top = between(from.top, 0f),
+        width = width,
+        height = between(from.height, full.height),
+        scale = if (full.width > 0f) width / full.width else 1f,
+        corner = between(cornerPx, 0f),
+        seamCorner = cornerPx * (e / OPEN_SPLIT).coerceAtMost(1f) * (1f - e)
+    )
+}
+
+// How far the player opens before the song card has fully parted from the tabs
+internal const val OPEN_SPLIT = 0.08f
+
+/** How far the cover has flown at [expansion]. It leads the card, so it never looks left behind. */
+internal fun coverProgress(expansion: Float): Float = FastOutSlowInEasing.transform(expansion.coerceIn(0f, 1f))
+
+/** The cover's place at [expansion], flying from the mini player's [from] to the full player's [to]. */
+internal fun artFrame(expansion: Float, from: Rect, to: Rect): Rect {
+    val e = expansion.coerceIn(0f, 1f)
+    fun between(start: Float, end: Float) = start + (end - start) * e
+    return Rect(between(from.left, to.left), between(from.top, to.top), between(from.right, to.right), between(from.bottom, to.bottom))
+}
+
+/** Where the full player starts when the mini player's card has not been seen: a strip at the bottom. */
+internal fun fallbackMiniBounds(full: Size): Rect =
+    Rect(0f, full.height * 0.85f, full.width, full.height)
+
+/** How visible the mini player and the full player's contents are while it opens. They cross over. */
+/** How visible the card's outline is while it opens: it fades over the first third. */
+internal fun borderFade(expansion: Float): Float = (1f - expansion / 0.3f).coerceIn(0f, 1f)
+
+internal fun miniPlayerFade(expansion: Float): Float = (1f - expansion * 4f).coerceIn(0f, 1f)
+
+internal fun fullPlayerFade(expansion: Float): Float = ((expansion - 0.15f) / 0.55f).coerceIn(0f, 1f)
+
 /** Shared by the mini player and the full player, so one drag can carry on from one to the other. */
 @Stable
 class PlayerSheetState(initial: PlayerPosition) {
@@ -114,6 +175,16 @@ class PlayerSheetState(initial: PlayerPosition) {
 
     var travelPx by mutableFloatStateOf(1f)
     var miniHeightPx by mutableFloatStateOf(1f)
+
+    /** Where the mini player's card is on screen, which the full player grows out of. */
+    var miniBounds by mutableStateOf<Rect?>(null)
+
+    /** Where the mini player's cover is on screen, which flies into the full player's cover. */
+    var miniArtBounds by mutableStateOf<Rect?>(null)
+
+    /** The mini player card's colour and outline, which the full player starts with. */
+    var cardColour by mutableStateOf(Color.Unspecified)
+    var borderColour by mutableStateOf(Color.Unspecified)
     internal var density = 1f
 
     internal val draggableState = DraggableState { delta ->

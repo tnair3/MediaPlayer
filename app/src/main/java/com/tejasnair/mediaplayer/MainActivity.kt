@@ -253,6 +253,7 @@ class MainActivity : ComponentActivity() {
 
                     ExpandingPlayerBound(
                         state = sheetState,
+                        song = currentSong ?: lastSong,
                         onClose = closePlayer,
                         playbackViewModel = playbackViewModel,
                         libraryViewModel = libraryViewModel

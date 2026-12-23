@@ -1,7 +1,15 @@
 package com.tejasnair.mediaplayer
 
 import com.tejasnair.mediaplayer.ui.components.PlayerPosition
+import com.tejasnair.mediaplayer.ui.components.artFrame
+import com.tejasnair.mediaplayer.ui.components.borderFade
+import com.tejasnair.mediaplayer.ui.components.coverProgress
 import com.tejasnair.mediaplayer.ui.components.dragPlayer
+import com.tejasnair.mediaplayer.ui.components.fullPlayerFade
+import com.tejasnair.mediaplayer.ui.components.miniPlayerFade
+import com.tejasnair.mediaplayer.ui.components.playerFrame
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import com.tejasnair.mediaplayer.ui.components.partedFade
 import com.tejasnair.mediaplayer.ui.components.pinchCorner
 import com.tejasnair.mediaplayer.ui.components.pinchTravel
@@ -103,5 +111,75 @@ class PlayerSheetTest {
     fun cards_partAtTenPercent() {
         assertTrue(stillJoined(0.09f))
         assertFalse(stillJoined(0.1f))
+    }
+
+    private val card = Rect(left = 12f, top = 1600f, right = 1068f, bottom = 1840f)
+    private val screen = Size(1080f, 2400f)
+
+    @Test
+    fun player_startsExactlyOnTheMiniPlayer() {
+        val frame = playerFrame(0f, card, screen, cornerPx = 84f)
+        assertEquals(12f, frame.left, 0f)
+        assertEquals(1600f, frame.top, 0f)
+        assertEquals(1056f, frame.width, 0f)
+        assertEquals(240f, frame.height, 0f)
+        assertEquals(84f, frame.corner, 0f)
+        assertEquals(0f, frame.seamCorner, 0f)
+    }
+
+    @Test
+    fun player_partsFromTheTabsWithCurvedCorners() {
+        val parted = playerFrame(0.08f, card, screen, cornerPx = 84f)
+        assertEquals(84f * 0.92f, parted.seamCorner, 0.01f)
+        assertEquals(0f, playerFrame(1f, card, screen, cornerPx = 84f).seamCorner, 0f)
+    }
+
+    @Test
+    fun cover_fliesFromTheMiniPlayerToTheLargeCover() {
+        val small = Rect(20f, 20f, 120f, 120f)
+        val large = Rect(60f, 200f, 1020f, 1160f)
+        assertEquals(small, artFrame(0f, small, large))
+        assertEquals(large, artFrame(1f, small, large))
+        assertEquals(Rect(40f, 110f, 570f, 640f), artFrame(0.5f, small, large))
+    }
+
+    @Test
+    fun player_endsFillingTheScreen() {
+        val frame = playerFrame(1f, card, screen, cornerPx = 84f)
+        assertEquals(0f, frame.left, 0f)
+        assertEquals(0f, frame.top, 0f)
+        assertEquals(2400f, frame.height, 0f)
+        assertEquals(1f, frame.scale, 0f)
+        assertEquals(0f, frame.corner, 0f)
+    }
+
+    @Test
+    fun player_isHalfwayAtHalfOpen() {
+        val frame = playerFrame(0.5f, card, screen, cornerPx = 84f)
+        assertEquals(800f, frame.top, 0.01f)
+        assertEquals(1320f, frame.height, 0.01f)
+        assertEquals(42f, frame.corner, 0.01f)
+    }
+
+    @Test
+    fun miniAndFullPlayer_crossOver() {
+        assertEquals(1f, miniPlayerFade(0f), 0f)
+        assertEquals(0f, fullPlayerFade(0f), 0f)
+        assertEquals(0f, miniPlayerFade(0.3f), 0f)
+        assertEquals(1f, fullPlayerFade(0.7f), 0.0001f)
+    }
+
+    @Test
+    fun cover_leadsTheCard() {
+        assertEquals(0f, coverProgress(0f), 0f)
+        assertEquals(1f, coverProgress(1f), 0.0001f)
+        assertTrue(coverProgress(0.6f) > 0.6f)
+    }
+
+    @Test
+    fun outline_fadesOverTheFirstThird() {
+        assertEquals(1f, borderFade(0f), 0f)
+        assertEquals(0.5f, borderFade(0.15f), 0.0001f)
+        assertEquals(0f, borderFade(0.3f), 0f)
     }
 }
