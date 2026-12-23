@@ -4,8 +4,6 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -53,11 +51,10 @@ fun SongSheet(
     onOpenPlayer: () -> Unit,
     onGoToAlbum: (() -> Unit)? = null
 ) {
-    val playlists by libraryViewModel.allPlaylists.collectAsState()
+    val playlists by libraryViewModel.playlistSummaries.collectAsState()
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
-    var showNewPlaylistDialog by remember { mutableStateOf(false) }
 
     if (showDeleteDialog) {
         DeleteConfirmationDialog(
@@ -73,110 +70,17 @@ fun SongSheet(
     }
 
     if (showPlaylistPicker) {
-        AlertDialog(
-            onDismissRequest = { showPlaylistPicker = false },
-            title = { Text("Add to Playlist") },
-            text = {
-                LazyColumn {
-                    item {
-                        TextButton(
-                            onClick = {
-                                showPlaylistPicker = false
-                                showNewPlaylistDialog = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Start
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.add),
-                                    contentDescription = "New",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    "New Playlist",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-                    }
-                    if (playlists.isEmpty()) {
-                        item {
-                            Text(
-                                "No playlists yet",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-                    }
-                    else {
-                        items(playlists) { pl ->
-                            val count by libraryViewModel.getPlaylistSongCount(pl.playlistId)
-                                .collectAsState(initial = 0)
-                            TextButton(
-                                onClick = {
-                                    libraryViewModel.addSongToPlaylist(song.songId, pl.playlistId)
-                                    showPlaylistPicker = false
-                                    onDismiss()
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Start
-                                ) {
-                                    Icon(
-                                        painterResource(R.drawable.song_options_playlist),
-                                        contentDescription = "Add to Playlist",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            pl.playlistName,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            "$count songs",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showPlaylistPicker = false }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (showNewPlaylistDialog) {
-        NewPlaylistDialog(
-            createLabel = "Create & add",
-            onCreate = { name, cover ->
-                libraryViewModel.createPlaylist(name, cover, songIds = listOf(song.songId))
-                showNewPlaylistDialog = false
+        PlaylistPicker(
+            playlists = playlists,
+            onPick = { playlistId ->
+                libraryViewModel.addSongToPlaylist(song.songId, playlistId)
                 onDismiss()
             },
-            onDismiss = { showNewPlaylistDialog = false }
+            onCreate = { name, cover ->
+                libraryViewModel.createPlaylist(name, cover, songIds = listOf(song.songId))
+                onDismiss()
+            },
+            onDismiss = { showPlaylistPicker = false }
         )
     }
 

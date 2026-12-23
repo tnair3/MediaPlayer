@@ -1,0 +1,168 @@
+package com.tejasnair.mediaplayer.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.ui.components.rememberCoverGlow
+
+/** The top of an album's or playlist's page: its cover over a glow of the same colours, then its details. */
+@Composable
+internal fun CollectionHeader(
+    title: String,
+    subtitle: String,
+    details: String,
+    glowCover: String?,
+    buttons: @Composable () -> Unit,
+    cover: @Composable (Modifier) -> Unit
+) {
+    val background = MaterialTheme.colorScheme.background
+    val glow = rememberCoverGlow(glowCover)
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier
+                .matchParentSize()
+                .clip(RectangleShape)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to background.copy(alpha = 0.2f),
+                            0.6f to background.copy(alpha = 0.6f),
+                            0.95f to background
+                        )
+                    )
+                }
+        ) {
+            if (glow != null) {
+                Image(
+                    bitmap = glow,
+                    contentDescription = null,
+                    alpha = 0.75f,
+                    modifier = Modifier
+                        .offset(y = (-60).dp) // Centred on the cover
+                        .wrapContentSize(align = Alignment.Center, unbounded = true)
+                        .requiredSize(GlowSize)
+                )
+            }
+        }
+        Box(modifier = Modifier.matchParentSize().playerDots(MaterialTheme.colorScheme.primary))
+
+        Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+            buttons()
+            cover(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 14.dp)
+                    .size(262.dp)
+                    .clip(RoundedCornerShape(30.dp))
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 42.sp),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .padding(start = 20.dp, end = 20.dp, top = 24.dp)
+                    .semantics { heading() }
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
+                )
+            }
+            Text(
+                text = details,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 9.dp)
+            )
+        }
+    }
+}
+
+private val GlowSize = 1000.dp
+
+/** The two big buttons under a [CollectionHeader]. */
+@Composable
+internal fun PlayAndShuffle(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 20.dp, bottom = 14.dp)
+    ) {
+        BigButton(R.drawable.song_play, "Play", enabled, CircleShape, colours.primary, colours.onPrimary, onPlay, Modifier.weight(1.3f))
+        BigButton(
+            R.drawable.song_shuffle, "Shuffle", enabled, RoundedCornerShape(20.dp),
+            colours.secondaryContainer, colours.onSecondaryContainer, onShuffle, Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun BigButton(
+    iconRes: Int,
+    label: String,
+    enabled: Boolean,
+    shape: Shape,
+    colour: Color,
+    onColour: Color,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = colour, contentColor = onColour),
+        modifier = modifier.heightIn(min = 58.dp)
+    ) {
+        Icon(painterResource(iconRes), null, Modifier.size(19.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(text = label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
+    }
+}

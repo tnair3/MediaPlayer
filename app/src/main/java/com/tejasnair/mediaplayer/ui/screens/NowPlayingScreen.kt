@@ -294,7 +294,7 @@ private fun PlayerBackdrop(artUri: String?) {
 }
 
 /** Dots that fade out from behind the cover, drawn over the backdrop. */
-private fun Modifier.playerDots(colour: Color): Modifier = drawWithCache {
+internal fun Modifier.playerDots(colour: Color): Modifier = drawWithCache {
     val spacing = 18.dp.toPx()
     val radius = 1.1.dp.toPx()
     val centre = Offset(size.width / 2, 230.dp.toPx())

@@ -113,14 +113,6 @@ class LibraryViewModel(
         }
     }
 
-    /** Saves the playlist first, then its songs, so the songs always have a playlist to go in. */
-    fun createPlaylistWithId(playlist: Playlist, songIds: List<String> = emptyList()) {
-        viewModelScope.launch {
-            playlistRepository.createPlaylist(playlist)
-            playlistRepository.addSongsToPlaylist(songIds, playlist.playlistId)
-        }
-    }
-
     fun updatePlaylistName(playlistId: String, newName: String) {
         viewModelScope.launch { playlistRepository.updatePlaylistName(playlistId, newName) }
     }
