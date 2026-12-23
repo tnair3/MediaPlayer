@@ -150,16 +150,17 @@ fun SortPill(
     }
 }
 
-/** The library's search box. It takes the keyboard as soon as it opens. */
+/** A search box. It opens the keyboard straight away unless [focusOnOpen] is false. */
 @Composable
 fun LibrarySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    focusOnOpen: Boolean = true
 ) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { if (focusOnOpen) focusRequester.requestFocus() }
 
     OutlinedTextField(
         value = query,

@@ -22,8 +22,10 @@ enum class BottomTab(val route: String, val label: String, val iconRes: Int) {
     }
 }
 
+const val PLAYLIST_PICKER_ROUTE = "playlist/{playlistId}/add"
+
 /** Pages with their own controls at the bottom, or nothing to do with playback. */
-private val routesWithoutDock = setOf("settings", "upload")
+private val routesWithoutDock = setOf("settings", "upload", PLAYLIST_PICKER_ROUTE)
 
 fun showsDock(route: String?): Boolean = route != null && route !in routesWithoutDock
 
@@ -46,6 +48,11 @@ fun NavController.openTab(tab: BottomTab, current: BottomTab) {
 /** Opens an album's page. Albums have no ID, so the name and artist go in the address. */
 fun NavController.openAlbum(name: String, artist: String) {
     navigate("album/${Uri.encode(name)}/${Uri.encode(artist)}") { launchSingleTop = true }
+}
+
+/** Opens the list of songs to add to a playlist. */
+fun NavController.openPlaylistPicker(playlistId: String) {
+    navigate("playlist/$playlistId/add") { launchSingleTop = true }
 }
 
 // Tabs fade into each other, and other pages slide

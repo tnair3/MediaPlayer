@@ -4,10 +4,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -62,11 +71,12 @@ import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.formatLongTime
 import com.tejasnair.mediaplayer.ui.components.headerScroll
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
+import com.tejasnair.mediaplayer.ui.navigation.openPlaylistPicker
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
-import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 
 @Composable
 fun PlaylistScreen(
@@ -226,8 +236,10 @@ private fun PlaylistPage(
                 }
             }
 
+            item(key = "add") { AddSongsButton(onClick = { navController.openPlaylistPicker(id) }) }
+
             val hint = when {
-                songs.isEmpty() -> "No songs yet. Add some from a song's or an album's options."
+                songs.isEmpty() -> "No songs yet"
                 isEditing && playlist.sortByTitle -> "Sorted by title. Use custom order to move songs around."
                 else -> null
             }
@@ -391,6 +403,45 @@ private fun EditableCover(summary: PlaylistSummary, isEditing: Boolean, onClick:
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AddSongsButton(onClick: () -> Unit) {
+    val outline = MaterialTheme.colorScheme.outline
+    val shape = RoundedCornerShape(20.dp)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .drawBehind {
+                val width = 2.dp.toPx()
+                drawRoundRect(
+                    color = outline,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    cornerRadius = CornerRadius(19.dp.toPx()),
+                    style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.add),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = "Add songs",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
     }
 }
 

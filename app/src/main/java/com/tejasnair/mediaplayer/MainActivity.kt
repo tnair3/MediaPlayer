@@ -62,6 +62,7 @@ import com.tejasnair.mediaplayer.ui.components.UploadToast
 import com.tejasnair.mediaplayer.ui.components.dockPadding
 import com.tejasnair.mediaplayer.ui.components.rememberPlayerSheetState
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
+import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.openTab
 import com.tejasnair.mediaplayer.ui.navigation.pageEnter
 import com.tejasnair.mediaplayer.ui.navigation.pageExit
@@ -232,6 +233,13 @@ class MainActivity : ComponentActivity() {
                             ) { backStackEntry ->
                                 val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
                                 PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, openPlayer)
+                            }
+                            composable(
+                                route = PLAYLIST_PICKER_ROUTE,
+                                arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
+                            ) { backStackEntry ->
+                                val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
+                                PlaylistSongPicker(playlistId, libraryViewModel, navController)
                             }
                         }
                     }
