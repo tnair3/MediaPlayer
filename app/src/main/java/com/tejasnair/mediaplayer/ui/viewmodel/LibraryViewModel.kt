@@ -3,7 +3,9 @@ package com.tejasnair.mediaplayer.ui.viewmodel
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -21,11 +23,15 @@ import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
+import com.tejasnair.mediaplayer.ui.components.LibrarySort
+import com.tejasnair.mediaplayer.ui.components.SortOption
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -63,6 +69,38 @@ class LibraryViewModel(
 
     val allVinyls: StateFlow<List<FullVinylRecord>> = vinylRepository.allVinyls
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // --- LIBRARY TABS ---
+
+    // Searched and sorted in the background, and kept, so opening the library has nothing to work out.
+    // They also outlive the page, so coming back finds the lists as they were left
+    var librarySearch by mutableStateOf("")
+    var songSort by mutableStateOf(LibrarySort(SortOption.SongName))
+    var albumSort by mutableStateOf(LibrarySort(SortOption.AlbumName))
+    var playlistSort by mutableStateOf(LibrarySort(SortOption.PlaylistName))
+
+    val shownSongs: StateFlow<List<Song>> =
+        combine(allSongs, snapshotFlow { librarySearch to songSort }) { songs, (search, sort) ->
+            shownSongs(songs, search, sort)
+        }.inBackground()
+
+    val shownAlbums: StateFlow<List<AlbumSummary>> =
+        combine(albums, snapshotFlow { librarySearch to albumSort }) { albums, (search, sort) ->
+            shownAlbums(albums, search, sort)
+        }.inBackground()
+
+    val shownPlaylists: StateFlow<List<PlaylistSummary>> =
+        combine(playlistSummaries, snapshotFlow { librarySearch to playlistSort }) { playlists, (search, sort) ->
+            shownPlaylists(playlists, search, sort)
+        }.inBackground()
+
+    val shownVinyls: StateFlow<List<FullVinylRecord>> =
+        combine(allVinyls, snapshotFlow { librarySearch }) { vinyls, search ->
+            shownVinyls(vinyls, search)
+        }.inBackground()
+
+    private fun <T> Flow<List<T>>.inBackground(): StateFlow<List<T>> =
+        flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch { songRepository.createMissingGlows() }

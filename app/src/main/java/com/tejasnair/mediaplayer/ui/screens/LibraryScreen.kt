@@ -10,7 +10,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +28,6 @@ import com.tejasnair.mediaplayer.ui.components.FilterRow
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LibraryBar
 import com.tejasnair.mediaplayer.ui.components.LibrarySearchField
-import com.tejasnair.mediaplayer.ui.components.LibrarySort
 import com.tejasnair.mediaplayer.ui.components.NewPlaylistDialog
 import com.tejasnair.mediaplayer.ui.components.PageHeader
 import com.tejasnair.mediaplayer.ui.components.SortOption
@@ -52,12 +50,6 @@ private val songSorts = listOf(SortOption.SongName, SortOption.SongAlbum, SortOp
 private val albumSorts = listOf(SortOption.AlbumName, SortOption.AlbumArtist, SortOption.AlbumYear)
 private val playlistSorts = listOf(SortOption.PlaylistName, SortOption.PlaylistSongCount)
 
-/** Saves a tab's sorting as the option's place in [options] and its direction. */
-internal fun sortSaver(options: List<SortOption>) = listSaver<LibrarySort, Any>(
-    save = { listOf(options.indexOf(it.option), it.ascending) },
-    restore = { (index, ascending) -> LibrarySort(options[index as Int], ascending as Boolean) }
-)
-
 @Composable
 fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
@@ -67,7 +59,6 @@ fun LibraryScreen(
     onOpenPlayer: () -> Unit
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
-    val albums by libraryViewModel.albums.collectAsState()
     val playlists by libraryViewModel.playlistSummaries.collectAsState()
     val vinyls by libraryViewModel.allVinyls.collectAsState()
     val isEmpty = songs.isEmpty() && playlists.isEmpty() && vinyls.isEmpty()
@@ -86,67 +77,17 @@ fun LibraryScreen(
     var headerHeightPx by rememberSaveable { mutableIntStateOf(0) }
     val headerHeight = with(LocalDensity.current) { headerHeightPx.toDp() }
 
-    // Saved along with the sorting, so coming back finds the lists as they were left
     var showSearch by rememberSaveable { mutableStateOf(false) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searchQuery = libraryViewModel.librarySearch
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
-
-    var songSort by rememberSaveable(stateSaver = sortSaver(songSorts)) { mutableStateOf(LibrarySort(SortOption.SongName)) }
-    var albumSort by rememberSaveable(stateSaver = sortSaver(albumSorts)) { mutableStateOf(LibrarySort(SortOption.AlbumName)) }
-    var playlistSort by rememberSaveable(stateSaver = sortSaver(playlistSorts)) { mutableStateOf(LibrarySort(SortOption.PlaylistName)) }
 
     // The page being moved to, so the title does not flick through the tabs in between
     val currentPage = pagerState.targetPage
 
-    val filteredSongs = remember(searchQuery, songs, songSort) {
-        val filtered = if (searchQuery.isBlank()) songs
-        else songs.filter { song ->
-            song.title.contains(searchQuery, ignoreCase = true) ||
-                    song.artists.contains(searchQuery, ignoreCase = true) ||
-                    song.album.contains(searchQuery, ignoreCase = true)
-        }
-        val sorted = when (songSort.option) {
-            SortOption.SongName   -> filtered.sortedBy { it.title.lowercase() }
-            SortOption.SongAlbum  -> filtered.sortedBy { it.album.lowercase() }
-            SortOption.SongArtist -> filtered.sortedBy { it.artists.lowercase() }
-            SortOption.SongYear   -> filtered.sortedBy { it.year ?: "" }
-            else -> filtered
-        }
-        if (songSort.ascending) sorted else sorted.reversed()
-    }
-
-    val filteredAlbums = remember(searchQuery, albums, albumSort) {
-        val filtered = if (searchQuery.isBlank()) albums
-        else albums.filter { album ->
-            album.album.contains(searchQuery, ignoreCase = true) ||
-                    album.albumArtists.contains(searchQuery, ignoreCase = true)
-        }
-        val sorted = when (albumSort.option) {
-            SortOption.AlbumName   -> filtered.sortedBy { it.album.lowercase() }
-            SortOption.AlbumArtist -> filtered.sortedBy { it.albumArtists.lowercase() }
-            SortOption.AlbumYear   -> filtered.sortedBy { it.year ?: "" }
-            else -> filtered
-        }
-        if (albumSort.ascending) sorted else sorted.reversed()
-    }
-
-    val filteredPlaylists = remember(searchQuery, playlists, playlistSort) {
-        val filtered = if (searchQuery.isBlank()) playlists
-        else playlists.filter { it.playlist.playlistName.contains(searchQuery, ignoreCase = true) }
-        val sorted = when (playlistSort.option) {
-            SortOption.PlaylistSongCount -> filtered.sortedBy { it.songCount }
-            else -> filtered.sortedBy { it.playlist.playlistName.lowercase() }
-        }
-        if (playlistSort.ascending) sorted else sorted.reversed()
-    }
-
-    val filteredVinyls = remember(searchQuery, vinyls) {
-        if (searchQuery.isBlank()) vinyls
-        else vinyls.filter {
-            it.vinyl.title.contains(searchQuery, ignoreCase = true) ||
-                    it.vinyl.artist.orEmpty().contains(searchQuery, ignoreCase = true)
-        }
-    }
+    val filteredSongs by libraryViewModel.shownSongs.collectAsState()
+    val filteredAlbums by libraryViewModel.shownAlbums.collectAsState()
+    val filteredPlaylists by libraryViewModel.shownPlaylists.collectAsState()
+    val filteredVinyls by libraryViewModel.shownVinyls.collectAsState()
 
     if (showCreatePlaylistDialog) {
         NewPlaylistDialog(
@@ -250,7 +191,7 @@ fun LibraryScreen(
                                 contentDescription = if (showSearch) "Close search" else "Search library",
                                 onClick = {
                                     showSearch = !showSearch
-                                    searchQuery = ""
+                                    libraryViewModel.librarySearch = ""
                                 }
                             )
                         }
@@ -269,7 +210,7 @@ fun LibraryScreen(
                     AnimatedVisibility(visible = showSearch) {
                         LibrarySearchField(
                             query = searchQuery,
-                            onQueryChange = { searchQuery = it },
+                            onQueryChange = { libraryViewModel.librarySearch = it },
                             placeholder = "search your ${options[currentPage].lowercase()}",
                             focusOnOpen = searchQuery.isEmpty(),
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
@@ -297,16 +238,16 @@ fun LibraryScreen(
                                         }
                                     )
                                 }
-                                SortPill(songSort, songSorts, onSort = { songSort = it })
+                                SortPill(libraryViewModel.songSort, songSorts, onSort = { libraryViewModel.songSort = it })
                             }
-                            1 -> SortPill(albumSort, albumSorts, onSort = { albumSort = it })
+                            1 -> SortPill(libraryViewModel.albumSort, albumSorts, onSort = { libraryViewModel.albumSort = it })
                             2 -> {
                                 ActionPill(
                                     iconRes = R.drawable.add,
                                     label = "New playlist",
                                     onClick = { showCreatePlaylistDialog = true }
                                 )
-                                SortPill(playlistSort, playlistSorts, onSort = { playlistSort = it })
+                                SortPill(libraryViewModel.playlistSort, playlistSorts, onSort = { libraryViewModel.playlistSort = it })
                             }
                         }
                     }
