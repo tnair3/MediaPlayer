@@ -3,8 +3,12 @@ package com.tejasnair.mediaplayer.data.repository
 import android.content.Context
 import android.util.Log
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import com.tejasnair.mediaplayer.data.local.dao.SongDao
+import com.tejasnair.mediaplayer.data.local.files.CoverGlow
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
 import com.tejasnair.mediaplayer.data.model.Song
 
@@ -37,6 +41,7 @@ class SongRepository(
     suspend fun deleteSong(song: Song) {
         try {
             File(song.filePath).takeIf { it.exists() }?.delete()
+            song.songArtUri?.let(CoverGlow::deleteCover)
         } catch (e: Exception) {
             Log.e("SongRepository", "Error deleting file: ${e.message}")
         } finally {
@@ -45,8 +50,19 @@ class SongRepository(
     }
 
     suspend fun clearLibrary() {
-        songDao.getAllSongsOnce().forEach { File(it.filePath).takeIf { f -> f.exists() }?.delete() }
+        songDao.getAllSongsOnce().forEach { song ->
+            File(song.filePath).takeIf { it.exists() }?.delete()
+            song.songArtUri?.let(CoverGlow::deleteCover)
+        }
         songDao.clearLibrary()
+    }
+
+    /** Makes glows for songs uploaded before the app had them. Does nothing once they all have one. */
+    suspend fun createMissingGlows() = withContext(Dispatchers.IO) {
+        songDao.getAllSongsOnce().mapNotNull { it.songArtUri }.distinct().forEach { cover ->
+            ensureActive()
+            CoverGlow.create(cover)
+        }
     }
 
     suspend fun getLibrarySizeBytes(): Long =

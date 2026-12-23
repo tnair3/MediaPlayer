@@ -1,10 +1,12 @@
 package com.tejasnair.mediaplayer
 
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueEntry
+import com.tejasnair.mediaplayer.ui.viewmodel.changedRange
 import com.tejasnair.mediaplayer.ui.viewmodel.restoreUpcoming
 import com.tejasnair.mediaplayer.ui.viewmodel.shuffleUpcoming
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
@@ -52,5 +54,19 @@ class QueueOrderTest {
     @Test
     fun queueEntries_forTheSameSong_haveDifferentIds() {
         assertNotEquals(QueueEntry("song0").entryId, QueueEntry("song0").entryId)
+    }
+
+    @Test
+    fun changedRange_coversOnlyWhatMoved() {
+        val target = queue.toMutableList().apply { add(6, removeAt(4)) }
+
+        assertEquals(4..6, changedRange(queue, target))
+        assertEquals(null, changedRange(queue, queue))
+    }
+
+    @Test
+    fun changedRange_neverReachesTheCurrentSongWhenShuffling() {
+        val shuffled = shuffleUpcoming(queue, currentIndex = 3, random = Random(1))
+        assertTrue(changedRange(queue, shuffled)!!.first > 3)
     }
 }

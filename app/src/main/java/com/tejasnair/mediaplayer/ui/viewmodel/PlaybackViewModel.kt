@@ -97,9 +97,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     val canUndoRemove: Boolean get() = removedSong != null
 
-    // True while several moves are being applied, so the queue is only re-read once at the end
-    private var isReordering = false
-
     // Where the current queue came from, saved with it for continue listening
     private var queueSource = QueueSource.Library
 
@@ -402,25 +399,23 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         player.prepare()
     }
 
+    /**
+     * Puts the queue into the order of [target], which has to keep the current song where it is.
+     *
+     * This replaces everything that changes in one go. Each change to the queue sends all of it to
+     * the app and to Android again, so moving a long queue's songs one by one can freeze the phone.
+     */
     private fun applyQueueOrder(target: List<QueueEntry>, player: MediaBrowser) {
-        val order = currentQueue.toMutableList()
-
-        isReordering = true
-        try {
-            target.forEachIndexed { targetIndex, entry ->
-                val fromIndex = order.indexOfFirst { it.entryId == entry.entryId }
-                if (fromIndex == -1 || fromIndex == targetIndex) return@forEachIndexed
-                player.moveMediaItem(fromIndex, targetIndex)
-                order.add(targetIndex, order.removeAt(fromIndex))
-            }
-        } finally {
-            isReordering = false
+        val changed = changedRange(currentQueue, target) ?: return
+        val places = currentQueue.withIndex().associate { (index, entry) -> entry.entryId to index }
+        val items = target.slice(changed).map { entry ->
+            player.getMediaItemAt(places.getValue(entry.entryId)).withFile()
         }
+        player.replaceMediaItems(changed.first, changed.last + 1, items)
         updateQueue()
     }
 
     private fun updateQueue() {
-        if (isReordering) return
         val player = browser ?: return
         currentQueue = (0 until player.mediaItemCount).map { index ->
             val item = player.getMediaItemAt(index)

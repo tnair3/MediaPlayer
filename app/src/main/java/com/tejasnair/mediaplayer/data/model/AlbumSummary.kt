@@ -8,3 +8,5 @@ data class AlbumSummary(
     val year: String?,
     val songCount: Int
 )
+
+val AlbumSummary.coverUri: String? get() = backCoverUri ?: songArtUri

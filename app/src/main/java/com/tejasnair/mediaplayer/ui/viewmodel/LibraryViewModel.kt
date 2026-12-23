@@ -1,30 +1,41 @@
 package com.tejasnair.mediaplayer.ui.viewmodel
 
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
-import com.tejasnair.mediaplayer.data.model.Playlist
-import com.tejasnair.mediaplayer.data.model.Song
-import com.tejasnair.mediaplayer.data.model.Vinyl
-import com.tejasnair.mediaplayer.data.model.VinylSide
 import com.tejasnair.mediaplayer.data.model.FullVinylRecord
 import com.tejasnair.mediaplayer.data.model.PinType
+import com.tejasnair.mediaplayer.data.model.Playlist
+import com.tejasnair.mediaplayer.data.model.PlaylistSummary
+import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.model.SongToPlaylist
+import com.tejasnair.mediaplayer.data.model.Vinyl
+import com.tejasnair.mediaplayer.data.model.VinylSide
 import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
+import com.tejasnair.mediaplayer.ui.components.LibrarySort
+import com.tejasnair.mediaplayer.ui.components.SortOption
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal fun sortAlbumSongs(songs: List<Song>): List<Song> =
     songs.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
@@ -39,20 +50,61 @@ class LibraryViewModel(
 
     // --- DATA STREAMS ---
 
+    // Kept up to date all the time, so a tab opens with its songs instead of flashing its empty page first
+
     val allSongs: StateFlow<List<Song>> = songRepository.allSongs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val favouriteSongs: StateFlow<List<Song>> = songRepository.favouriteSongs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val albums: StateFlow<List<AlbumSummary>> = songRepository.albums
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val allPlaylists: StateFlow<List<Playlist>> = playlistRepository.allPlaylists
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val playlistSummaries: StateFlow<List<PlaylistSummary>> = playlistRepository.summaries
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val allVinyls: StateFlow<List<FullVinylRecord>> = vinylRepository.allVinyls
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // --- LIBRARY TABS ---
+
+    // Searched and sorted in the background, and kept, so opening the library has nothing to work out.
+    // They also outlive the page, so coming back finds the lists as they were left
+    var librarySearch by mutableStateOf("")
+    var songSort by mutableStateOf(LibrarySort(SortOption.SongName))
+    var albumSort by mutableStateOf(LibrarySort(SortOption.AlbumName))
+    var playlistSort by mutableStateOf(LibrarySort(SortOption.PlaylistName))
+
+    val shownSongs: StateFlow<List<Song>> =
+        combine(allSongs, snapshotFlow { librarySearch to songSort }) { songs, (search, sort) ->
+            shownSongs(songs, search, sort)
+        }.inBackground()
+
+    val shownAlbums: StateFlow<List<AlbumSummary>> =
+        combine(albums, snapshotFlow { librarySearch to albumSort }) { albums, (search, sort) ->
+            shownAlbums(albums, search, sort)
+        }.inBackground()
+
+    val shownPlaylists: StateFlow<List<PlaylistSummary>> =
+        combine(playlistSummaries, snapshotFlow { librarySearch to playlistSort }) { playlists, (search, sort) ->
+            shownPlaylists(playlists, search, sort)
+        }.inBackground()
+
+    val shownVinyls: StateFlow<List<FullVinylRecord>> =
+        combine(allVinyls, snapshotFlow { librarySearch }) { vinyls, search ->
+            shownVinyls(vinyls, search)
+        }.inBackground()
+
+    private fun <T> Flow<List<T>>.inBackground(): StateFlow<List<T>> =
+        flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch { songRepository.createMissingGlows() }
+    }
 
     // --- SONG ACTIONS ---
 
@@ -90,15 +142,15 @@ class LibraryViewModel(
 
     // --- PLAYLISTS ---
 
-    fun createPlaylist(name: String) {
-        viewModelScope.launch { playlistRepository.createPlaylist(Playlist(playlistName = name, playlistArtUri = null)) }
-    }
-
-    /** Saves the playlist first, then its songs, so the songs always have a playlist to go in. */
-    fun createPlaylistWithId(playlist: Playlist, songIds: List<String> = emptyList()) {
+    /** Creates a playlist from a name and, if they chose one, a [cover] picture to copy into the app. */
+    fun createPlaylist(name: String, cover: Uri? = null, songIds: List<String> = emptyList()) {
         viewModelScope.launch {
-            playlistRepository.createPlaylist(playlist)
-            playlistRepository.addSongsToPlaylist(songIds, playlist.playlistId)
+            val id = UUID.randomUUID().toString()
+            val coverPath = cover?.let {
+                withContext(Dispatchers.IO) { playlistRepository.copyImageToInternalStorage(it, id) }
+            }
+            playlistRepository.createPlaylist(Playlist(id, name, coverPath))
+            playlistRepository.addSongsToPlaylist(songIds, id)
         }
     }
 
@@ -106,12 +158,20 @@ class LibraryViewModel(
         viewModelScope.launch { playlistRepository.updatePlaylistName(playlistId, newName) }
     }
 
-    fun updatePlaylistArt(playlistId: String, artUri: String?) {
-        viewModelScope.launch { playlistRepository.updatePlaylistArt(playlistId, artUri) }
+    fun setPlaylistCover(playlist: Playlist, cover: Uri?) {
+        viewModelScope.launch { playlistRepository.setCover(playlist, cover) }
     }
 
-    fun deletePlaylist(playlistId: String) {
-        viewModelScope.launch { playlistRepository.deletePlaylist(playlistId) }
+    fun setPlaylistSortByTitle(playlistId: String, sortByTitle: Boolean) {
+        viewModelScope.launch { playlistRepository.setSortByTitle(playlistId, sortByTitle) }
+    }
+
+    fun reorderPlaylist(playlistId: String, orderedSongIds: List<String>) {
+        viewModelScope.launch { playlistRepository.reorderPlaylist(playlistId, orderedSongIds) }
+    }
+
+    fun deletePlaylist(playlist: Playlist) {
+        viewModelScope.launch { playlistRepository.deletePlaylist(playlist) }
     }
 
     fun addSongToPlaylist(songId: String, playlistId: String) {
@@ -122,8 +182,13 @@ class LibraryViewModel(
         viewModelScope.launch { playlistRepository.addSongsToPlaylist(songIds, playlistId) }
     }
 
-    fun removeSongFromPlaylist(songId: String, playlistId: String) {
-        viewModelScope.launch { playlistRepository.removeSongFromPlaylist(songId, playlistId) }
+    /** Calls [onRemoved] with what was taken out, for [restoreSongToPlaylist]. */
+    fun removeSongFromPlaylist(songId: String, playlistId: String, onRemoved: (SongToPlaylist) -> Unit) {
+        viewModelScope.launch { playlistRepository.removeSongFromPlaylist(songId, playlistId)?.let(onRemoved) }
+    }
+
+    fun restoreSongToPlaylist(entry: SongToPlaylist) {
+        viewModelScope.launch { playlistRepository.restoreSong(entry) }
     }
 
     fun getSongsInPlaylist(playlistId: String): Flow<List<Song>> =
@@ -131,10 +196,6 @@ class LibraryViewModel(
 
     fun getPlaylistSongCount(playlistId: String): Flow<Int> =
         playlistRepository.getPlaylistSongCount(playlistId)
-
-    fun copyImageToInternalStorage(uri: android.net.Uri, playlistId: String): String? {
-        return playlistRepository.copyImageToInternalStorage(uri, playlistId)
-    }
 
     // --- VINYLS ---
 

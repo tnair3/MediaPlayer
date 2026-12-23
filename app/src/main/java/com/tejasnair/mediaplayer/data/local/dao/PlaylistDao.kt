@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import com.tejasnair.mediaplayer.data.model.Playlist
+import com.tejasnair.mediaplayer.data.model.PlaylistSongInfo
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.SongToPlaylist
 
@@ -52,11 +53,26 @@ interface PlaylistDao {
         orderedSongIds.forEachIndexed { index, songId -> updateSongPosition(playlistId, songId, index) }
     }
 
+    @Query("SELECT * FROM songToPlaylist WHERE songId = :songId AND playlistId = :playlistId")
+    suspend fun getPlaylistEntry(songId: String, playlistId: String): SongToPlaylist?
+
     @Query("DELETE FROM songToPlaylist WHERE songId = :songId AND playlistId = :playlistId")
     suspend fun removeSongFromPlaylist(songId: String, playlistId: String)
 
     @Query("DELETE FROM songToPlaylist WHERE playlistId = :playlistId")
     suspend fun clearPlaylistSongs(playlistId: String)
+
+    @Query("""
+        SELECT songToPlaylist.playlistId, songs.album, songs.albumArtists, songs.songArtUri, songs.duration
+        FROM songToPlaylist
+        INNER JOIN songs ON songs.songId = songToPlaylist.songId
+        INNER JOIN playlists ON playlists.playlistId = songToPlaylist.playlistId
+        ORDER BY
+            songToPlaylist.playlistId,
+            CASE WHEN playlists.sortByTitle = 1 THEN LOWER(songs.title) END ASC,
+            songToPlaylist.position ASC
+    """)
+    fun getAllPlaylistSongInfo(): Flow<List<PlaylistSongInfo>>
 
     @Query("SELECT COUNT(*) FROM songToPlaylist WHERE playlistId = :playlistId")
     fun getPlaylistSongCount(playlistId: String): Flow<Int>

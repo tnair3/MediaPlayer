@@ -1,14 +1,8 @@
 package com.tejasnair.mediaplayer.ui.screens
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,9 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,6 +74,7 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.ui.components.PlayingBars
 import com.tejasnair.mediaplayer.ui.components.UndoBar
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -91,7 +83,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-private const val UNDO_MILLIS = 5_000L
+internal const val UNDO_MILLIS = 5_000L
 
 // A queued song with its real position in the player's queue
 private data class QueuedSong(val queueIndex: Int, val entryId: String, val song: Song)
@@ -438,7 +430,7 @@ private fun QueueRow(
 }
 
 @Composable
-private fun DragHandle(
+internal fun DragHandle(
     title: String,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
@@ -476,7 +468,7 @@ private fun DragHandle(
 
 /** Swipe a row left past a short distance to remove it. A shorter swipe springs back. */
 @Composable
-private fun SwipeToRemove(
+internal fun SwipeToRemove(
     enabled: Boolean,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
@@ -527,40 +519,6 @@ private fun SwipeToRemove(
                 )
         ) {
             content()
-        }
-    }
-}
-
-/** Three bars that bounce while the song plays, and rest while paused. */
-@Composable
-private fun PlayingBars(isPlaying: Boolean, colour: Color, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "playingBars")
-    val heights = List(3) { index ->
-        transition.animateFloat(
-            initialValue = 0.3f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 420 + index * 130, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "bar$index"
-        )
-    }
-
-    Canvas(
-        modifier = modifier
-            .size(20.dp)
-            .semantics { contentDescription = if (isPlaying) "Playing" else "Paused" }
-    ) {
-        val barWidth = size.width / 5
-        heights.forEachIndexed { index, height ->
-            val barHeight = size.height * if (isPlaying) height.value else 0.3f
-            drawRoundRect(
-                color = colour,
-                topLeft = Offset(barWidth * index * 2, (size.height - barHeight) / 2),
-                size = Size(barWidth, barHeight),
-                cornerRadius = CornerRadius(barWidth / 2, barWidth / 2)
-            )
         }
     }
 }

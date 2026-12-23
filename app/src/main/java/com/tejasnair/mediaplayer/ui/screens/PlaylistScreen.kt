@@ -1,45 +1,84 @@
 package com.tejasnair.mediaplayer.ui.screens
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
-import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.data.model.PinType
+import com.tejasnair.mediaplayer.data.model.PlaylistSummary
+import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.model.SongToPlaylist
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
-import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
+import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
-import com.tejasnair.mediaplayer.ui.components.SongRow
+import com.tejasnair.mediaplayer.ui.components.PlaylistCover
+import com.tejasnair.mediaplayer.ui.components.PlaylistRowCorner
+import com.tejasnair.mediaplayer.ui.components.SongCard
 import com.tejasnair.mediaplayer.ui.components.SongSheet
+import com.tejasnair.mediaplayer.ui.components.StatusBarFade
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
+import com.tejasnair.mediaplayer.ui.components.UndoBar
+import com.tejasnair.mediaplayer.ui.components.countOf
+import com.tejasnair.mediaplayer.ui.components.formatLongTime
+import com.tejasnair.mediaplayer.ui.components.headerScroll
+import com.tejasnair.mediaplayer.ui.components.playlistCoverKey
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
-import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
+import com.tejasnair.mediaplayer.ui.navigation.openPlaylistPicker
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
-import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 
 @Composable
 fun PlaylistScreen(
@@ -49,507 +88,376 @@ fun PlaylistScreen(
     navController: NavController,
     onOpenPlayer: () -> Unit
 ) {
-    val playlists by libraryViewModel.allPlaylists.collectAsState()
-    val playlist = playlists.find { it.playlistId == playlistId }
-    val playlistSongs by remember(playlistId) { libraryViewModel.getSongsInPlaylist(playlistId) }
+    val summaries by libraryViewModel.playlistSummaries.collectAsState()
+    val summary = summaries.find { it.playlist.playlistId == playlistId }
+    val songs by remember(playlistId) { libraryViewModel.getSongsInPlaylist(playlistId) }
         .collectAsState(initial = emptyList())
-    val favouriteSongs by libraryViewModel.favouriteSongs.collectAsState()
-    val favouriteIds by remember(favouriteSongs) {
-        derivedStateOf { favouriteSongs.map { it.songId }.toHashSet() }
+
+    // Leaves once the playlist has been deleted
+    var hasLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(summary == null) {
+        if (summary != null) hasLoaded = true
+        else if (hasLoaded) navController.navigateUp()
     }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        if (summary != null) {
+            PlaylistPage(summary, songs, libraryViewModel, playbackViewModel, navController, onOpenPlayer)
+        }
+    }
+}
+
+@Composable
+private fun PlaylistPage(
+    summary: PlaylistSummary,
+    songs: List<Song>,
+    libraryViewModel: LibraryViewModel,
+    playbackViewModel: PlaybackViewModel,
+    navController: NavController,
+    onOpenPlayer: () -> Unit
+) {
+    val playlist = summary.playlist
+    val id = playlist.playlistId
+    val isPinned by remember(id) { libraryViewModel.isPinned(PinType.PLAYLIST, id) }.collectAsState(initial = false)
+
+    var isEditing by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf(playlist.playlistName) }
     var selectedSongId by remember { mutableStateOf<String?>(null) }
-    val selectedSong by remember { derivedStateOf { playlistSongs.find { it.songId == selectedSongId } } }
+    var showDelete by remember { mutableStateOf(false) }
+    var removed by remember { mutableStateOf<SongToPlaylist?>(null) }
 
-    var showOptionsMenu by remember { mutableStateOf(false) }
-    var showEditNameDialog by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showEditSongsMode by remember { mutableStateOf(false) }
-    var editName by remember(playlist?.playlistName) { mutableStateOf(playlist?.playlistName ?: "") }
+    val listState = rememberLazyListState()
+    val drag = remember { ListDrag<Song> { it.songId } }
+    val shownSongs = drag.draft ?: songs
+    val canReorder = isEditing && !playlist.sortByTitle
+    LaunchedEffect(songs) { drag.clear() }
+    AutoScroll(drag, listState, bottomEdge = with(LocalDensity.current) { LocalDockPadding.current.toPx() })
 
-    val artUri = playlist?.playlistArtUri
-    var localArtUri by remember(playlistId, artUri) { mutableStateOf(artUri) }
-    var artVersion by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(artUri) {
-        localArtUri = artUri
-        artVersion = System.currentTimeMillis()
-    }
-
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let {
-            val savedPath = libraryViewModel.copyImageToInternalStorage(it, playlistId)
-            libraryViewModel.updatePlaylistArt(playlistId, savedPath)
-            localArtUri = savedPath
-            artVersion = System.currentTimeMillis()
+    LaunchedEffect(removed) {
+        if (removed != null) {
+            delay(UNDO_MILLIS.milliseconds)
+            removed = null
         }
     }
 
-    LaunchedEffect(playlist) {
-        if (playlist == null && playlists.isNotEmpty()) navController.navigateUp()
+    fun saveName() {
+        val name = newName.trim()
+        if (isEditing && name.isNotEmpty() && name != playlist.playlistName) libraryViewModel.updatePlaylistName(id, name)
+    }
+    // Leaving the page part way through keeps the new name too
+    val saveOnLeave by rememberUpdatedState(::saveName)
+    DisposableEffect(Unit) { onDispose { saveOnLeave() } }
+
+    fun toggleEditing() {
+        saveName()
+        if (!isEditing) newName = playlist.playlistName
+        isEditing = !isEditing
     }
 
-    // Edit name dialog
-    if (showEditNameDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditNameDialog = false },
-            confirmButton = {
-                TextButton(
-                    enabled = editName.isNotBlank(),
-                    onClick = {
-                        libraryViewModel.updatePlaylistName(playlistId, editName.trim())
-                        showEditNameDialog = false
-                    }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditNameDialog = false }) { Text("Cancel") }
-            },
-            icon = { Icon(painter = painterResource(id = R.drawable.options_edit), contentDescription = "Editing") },
-            title = { Text("Edit Playlist Name") },
-            text = {
-                OutlinedTextField(
-                    value = editName,
-                    onValueChange = { editName = it },
-                    label = { Text("Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-            },
-        )
+    fun play(queue: List<Song>) {
+        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.playlist(id))
+        onOpenPlayer()
     }
 
-    // Delete dialog
-    if (showDeleteDialog) {
-        DeleteConfirmationDialog(
-            primaryText = "Delete Playlist",
-            secondaryText = "Are you sure you want to delete \"${playlist?.playlistName}\"? This cannot be undone.",
-            onConfirm = {
-                libraryViewModel.deletePlaylist(playlistId)
-                showDeleteDialog = false
-                navController.navigateUp()
-            },
-            onDismiss = { showDeleteDialog = false }
-        )
+    fun remove(song: Song) = libraryViewModel.removeSongFromPlaylist(song.songId, id) { removed = it }
+
+    fun saveOrder(order: List<Song>) {
+        removed = null // Its old place no longer means anything
+        libraryViewModel.reorderPlaylist(id, order.map { it.songId })
     }
 
-    ThemedScreen {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                )
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
+        if (picked != null) libraryViewModel.setPlaylistCover(playlist, picked)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = LocalDockPadding.current)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-            ) {
-
-                // Top Title Bar
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .clip(shape = RoundedCornerShape(24.dp))
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                )
-                            )
-                        )
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(24.dp)
-                        )
-                ) {
-                    val hasArt = localArtUri != null && File(localArtUri!!).exists()
-
-                    if (hasArt) {
-                        Box(modifier = Modifier.matchParentSize()) {
-                            val imageModel = remember(localArtUri, artVersion) {
-                                localArtUri?.let { path ->
-                                    val file = File(path)
-                                    if (file.exists()) {
-                                        Uri.fromFile(file).buildUpon().appendQueryParameter("t", artVersion.toString()).build()
-                                    } else null
-                                }
+            item(key = "header") {
+                CollectionHeader(
+                    title = playlist.playlistName,
+                    subtitle = "",
+                    details = "${countOf(summary.songCount, "song")} · ${formatLongTime(summary.durationMs)}",
+                    glowCovers = playlist.playlistArtUri?.let { listOf(it) } ?: summary.covers,
+                    coverKey = playlistCoverKey(id),
+                    listCorner = PlaylistRowCorner,
+                    coverSize = 236.dp,
+                    buttons = {
+                        CollectionButtons(
+                            isPinned = isPinned,
+                            onBack = { navController.navigateUp() },
+                            onTogglePin = { libraryViewModel.togglePin(PinType.PLAYLIST, id) },
+                            optionsLabel = "Playlist options",
+                            editButton = { EditButton(isEditing, onClick = ::toggleEditing) }
+                        ) { choose ->
+                            StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") {
+                                choose { playbackViewModel.addAlbumToQueue(songs) }
                             }
-
-                            Image(
-                                painter = rememberAsyncImagePainter(model = imageModel),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .blur(20.dp),
-                                contentScale = ContentScale.Crop
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.4f))
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(onClick = { navController.navigateUp() }) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.nav_back_arrow),
-                                    contentDescription = "Back",
-                                    tint = if (hasArt) Color.White else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            if (showEditSongsMode) {
-                                Surface(
-                                    onClick = { showEditSongsMode = false },
-                                    shape = RoundedCornerShape(50.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                    tonalElevation = 4.dp,
-                                    shadowElevation = 4.dp
-                                ) {
-                                    Text(
-                                        text = "Confirm",
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                            }
-
-                            Box {
-                                IconButton(onClick = { showOptionsMenu = true }) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.options),
-                                        contentDescription = "Options",
-                                        tint = if (hasArt) Color.White else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                DropdownMenu(
-                                    expanded = showOptionsMenu,
-                                    onDismissRequest = { showOptionsMenu = false },
-                                    offset = DpOffset(x = (-10).dp, y = (-10).dp),
-                                    shape = RoundedCornerShape(20.dp),
-                                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp),
-                                    modifier = Modifier.width(220.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                                    ) {
-                                        Text(
-                                            text = playlist?.playlistName ?: "Playlist",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${playlistSongs.size} songs",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-
-                                    StyledDropdownItem(R.drawable.song_play, "Play Playlist") {
-                                        showOptionsMenu = false
-                                        if (playlistSongs.isNotEmpty()) {
-                                            playbackViewModel.playSong(playlistSongs.first(), playlistSongs, source = QueueSource.playlist(playlistId))
-                                            onOpenPlayer()
-                                        }
-                                    }
-                                    StyledDropdownItem(R.drawable.song_shuffle, "Shuffle Playlist") {
-                                        showOptionsMenu = false
-                                        if (playlistSongs.isNotEmpty()) {
-                                            val shuffled = playlistSongs.shuffled()
-                                            playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.playlist(playlistId))
-                                            onOpenPlayer()
-                                        }
-                                    }
-                                    StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to Queue") {
-                                        showOptionsMenu = false
-                                        playlistSongs.forEach { playbackViewModel.addToQueue(it) }
-                                    }
-
-                                    Spacer(Modifier.height(4.dp))
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-
-                                    StyledDropdownItem(
-                                        icon = R.drawable.playlist_cover_add,
-                                        label = if (hasArt) "Change Cover Art" else "Add Cover Art")
-                                    {
-                                        showOptionsMenu = false
-                                        imagePickerLauncher.launch("image/*")
-                                    }
-
-                                    if (hasArt) {
-                                        StyledDropdownItem(R.drawable.playlist_cover_remove, "Remove Cover Art") {
-                                            showOptionsMenu = false
-                                            try {
-                                                artUri?.let { File(it).delete() }
-                                            } catch (_: Exception) {}
-                                            libraryViewModel.updatePlaylistArt(playlistId, null)
-                                            localArtUri = null
-                                            artVersion = System.currentTimeMillis()
-                                        }
-                                    }
-
-                                    Spacer(Modifier.height(4.dp))
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-
-                                    StyledDropdownItem(R.drawable.options_edit, "Edit Details") {
-                                        showOptionsMenu = false
-                                        editName = playlist?.playlistName ?: ""
-                                        showEditNameDialog = true
-                                    }
-                                    StyledDropdownItem(R.drawable.options_deletesome, "Edit Songs") {
-                                        showOptionsMenu = false
-                                        showEditSongsMode = !showEditSongsMode
-                                    }
-                                    StyledDropdownItem(
-                                        icon = R.drawable.options_delete,
-                                        label = "Delete Playlist",
-                                        tint = MaterialTheme.colorScheme.error
-                                    ) {
-                                        showOptionsMenu = false
-                                        showDeleteDialog = true
-                                    }
-
-                                    Spacer(Modifier.height(4.dp))
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (hasArt) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                ) {
-                                    val imageModel = remember(localArtUri, artVersion) {
-                                        localArtUri?.let { path ->
-                                            val file = File(path)
-                                            if (file.exists()) {
-                                                Uri.fromFile(file).buildUpon().appendQueryParameter("t", artVersion.toString()).build()
-                                            } else null
-                                        }
-                                    }
-                                    Image(
-                                        painter = rememberAsyncImagePainter(model = imageModel),
-                                        contentDescription = playlist?.playlistName,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
-
-                                Spacer(Modifier.width(16.dp))
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f)
+                            StyledDropdownItem(
+                                icon = if (playlist.sortByTitle) R.drawable.sort else R.drawable.sort_name,
+                                label = if (playlist.sortByTitle) "Use custom order" else "Sort by title"
                             ) {
-                                Text(
-                                    text = playlist?.playlistName ?: "Playlist",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (hasArt) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = if (playlistSongs.size == 1) "1 song" else "${playlistSongs.size} songs",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (hasArt) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                choose { libraryViewModel.setPlaylistSortByTitle(id, !playlist.sortByTitle) }
                             }
-                        }
-                    }
-                }
-
-                // Play + Shuffle row
-                if (playlistSongs.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(bottom = 12.dp, top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                playbackViewModel.playSong(playlistSongs.first(), playlistSongs, source = QueueSource.playlist(playlistId))
-                                onOpenPlayer()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(painterResource(R.drawable.song_play), "Play", Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Play")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val shuffled = playlistSongs.shuffled()
-                                playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.playlist(playlistId))
-                                onOpenPlayer()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(painterResource(R.drawable.song_shuffle), "Shuffle", Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Shuffle")
-                        }
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-                }
-
-                // Gradient divider
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.outlineVariant,
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-
-                Spacer(Modifier.height(4.dp))
-
-                // Song list
-                if (playlistSongs.isEmpty()) {
-                    EmptyLibrary(
-                        imageId = R.drawable.disp_empty_library,
-                        primaryText = "Empty Playlist",
-                        secondaryText = "Add songs from the library"
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            bottom = LocalDockPadding.current,
-                            top = 0.dp,
-                            start = 0.dp,
-                            end = 0.dp
-                        )
-                    ) {
-                        itemsIndexed(
-                            items = playlistSongs,
-                            key = { _, song -> song.songId }
-                        ) { index, song ->
-                            if (showEditSongsMode) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        SongRow(
-                                            song = song, onClick = {},
-                                            showTrackNumbers = false,
-                                            isFavourite = song.songId in favouriteIds
-                                        )
-                                    }
-
-                                    IconButton(
-                                        onClick = { libraryViewModel.removeSongFromPlaylist(song.songId, playlistId) },
-                                        modifier = Modifier
-                                            .padding(end = 4.dp)
-                                            .size(36.dp)
-                                    ) {
-                                        Icon(
-                                            painterResource(
-                                                id = R.drawable.options_delete),
-                                            contentDescription = "Remove",
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                            MenuDivider()
+                            StyledDropdownItem(R.drawable.playlist_cover_add, "Choose cover") {
+                                choose { coverPicker.launch("image/*") }
+                            }
+                            if (playlist.playlistArtUri != null) {
+                                StyledDropdownItem(R.drawable.playlist_cover_remove, "Remove cover") {
+                                    choose { libraryViewModel.setPlaylistCover(playlist, null) }
                                 }
-                            } else {
-                                SongRow(
-                                    song = song,
-                                    onClick = { selectedSongId = song.songId },
-                                    showTrackNumbers = false,
-                                    isFavourite = song.songId in favouriteIds
-                                )
+                            }
+                            StyledDropdownItem(
+                                R.drawable.options_delete, "Delete playlist", tint = MaterialTheme.colorScheme.error
+                            ) {
+                                choose { showDelete = true }
                             }
                         }
+                    },
+                    titleField = if (!isEditing) null else {
+                        { NameField(newName, onChange = { newName = it }) }
                     }
+                ) { modifier ->
+                    EditableCover(summary, isEditing, onClick = { coverPicker.launch("image/*") }, modifier)
+                }
+            }
+
+            item(key = "play") {
+                Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+                    PlayAndShuffle(
+                        enabled = songs.isNotEmpty(),
+                        onPlay = { play(songs) },
+                        onShuffle = { play(songs.shuffled()) }
+                    )
+                }
+            }
+
+            item(key = "add") { AddSongsButton(onClick = { navController.openPlaylistPicker(id) }) }
+
+            val hint = when {
+                songs.isEmpty() -> "No songs yet"
+                isEditing && playlist.sortByTitle -> "Sorted by title. Use custom order to move songs around."
+                else -> null
+            }
+            if (hint != null) item(key = "hint") { Hint(hint) }
+
+            itemsIndexed(shownSongs, key = { _, song -> song.songId }) { place, song ->
+                val isDragged = song.songId == drag.draggedKey
+
+                fun moveBy(places: Int): Boolean {
+                    saveOrder(shownSongs.toMutableList().apply { add(place + places, removeAt(place)) })
+                    return true
+                }
+
+                SwipeToRemove(
+                    enabled = isEditing && drag.draggedKey == null,
+                    onRemove = { remove(song) },
+                    modifier = Modifier
+                        .then(if (isDragged) Modifier else Modifier.animateItem())
+                        .zIndex(if (isDragged) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isDragged) drag.offset else 0f
+                            scaleX = if (isDragged) 1.02f else 1f
+                            scaleY = scaleX
+                        }
+                        .onSizeChanged { drag.rowHeight = it.height }
+                        .padding(horizontal = 14.dp)
+                        .semantics {
+                            if (canReorder) customActions = buildList {
+                                if (place > 0) add(CustomAccessibilityAction("Move up") { moveBy(-1) })
+                                if (place < shownSongs.lastIndex) add(CustomAccessibilityAction("Move down") { moveBy(1) })
+                            }
+                        }
+                ) {
+                    SongCard(
+                        song = song,
+                        isCurrent = song.songId == playbackViewModel.currentSongId,
+                        isPlaying = playbackViewModel.isPlaying,
+                        onClick = if (isEditing) null else ({ selectedSongId = song.songId }),
+                        modifier = Modifier.padding(bottom = 6.dp),
+                        trailing = if (!isEditing) null else {
+                            {
+                                IconButton(onClick = { remove(song) }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.close),
+                                        contentDescription = "Remove ${song.title}",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (canReorder) {
+                                    DragHandle(
+                                        title = song.title,
+                                        onDragStart = { drag.start(shownSongs, song) },
+                                        onDrag = drag::move,
+                                        onDragEnd = { drag.end()?.let(::saveOrder) }
+                                    )
+                                }
+                            }
+                        }
+                    )
                 }
             }
         }
 
-        selectedSong?.let { song ->
-            SongSheet(
-                song = song,
-                playlist = playlistSongs,
-                source = QueueSource.playlist(playlistId),
-                playbackViewModel = playbackViewModel,
-                libraryViewModel = libraryViewModel,
-                onDelete = { libraryViewModel.deleteSong(it) },
-                onDismiss = { selectedSongId = null },
-                onOpenPlayer = onOpenPlayer,
-                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
-            )
+        StatusBarFade(amount = { listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat() })
+
+        UndoBar(
+            message = "Removed from playlist",
+            visible = removed != null,
+            onUndo = {
+                removed?.let(libraryViewModel::restoreSongToPlaylist)
+                removed = null
+            },
+            onClose = { removed = null },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 14.dp, end = 14.dp, bottom = LocalDockPadding.current)
+        )
+    }
+
+    if (showDelete) {
+        DeleteConfirmationDialog(
+            primaryText = "Delete playlist?",
+            secondaryText = "This deletes \"${playlist.playlistName}\", but keeps its songs in your library.",
+            onConfirm = {
+                showDelete = false
+                libraryViewModel.deletePlaylist(playlist)
+            },
+            onDismiss = { showDelete = false }
+        )
+    }
+
+    songs.find { it.songId == selectedSongId }?.let { song ->
+        SongSheet(
+            song = song,
+            playlist = songs,
+            source = QueueSource.playlist(id),
+            playbackViewModel = playbackViewModel,
+            libraryViewModel = libraryViewModel,
+            onDelete = { libraryViewModel.deleteSong(it) },
+            onDismiss = { selectedSongId = null },
+            onOpenPlayer = onOpenPlayer,
+            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
+        )
+    }
+}
+
+@Composable
+private fun EditButton(isEditing: Boolean, onClick: () -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    if (isEditing) {
+        HeaderButton(
+            R.drawable.tick, "Finish editing", onClick,
+            tint = colours.background, background = colours.onBackground
+        )
+    } else {
+        HeaderButton(R.drawable.options_edit, "Edit playlist", onClick)
+    }
+}
+
+@Composable
+private fun NameField(name: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = name,
+        onValueChange = onChange,
+        label = { Text("Name") },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleLarge,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, top = 20.dp)
+    )
+}
+
+/** The playlist's cover. While editing, tapping it chooses a new one. */
+@Composable
+private fun EditableCover(summary: PlaylistSummary, isEditing: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Box(
+        modifier = modifier.then(
+            if (isEditing) Modifier.clickable(onClickLabel = "Choose cover", role = Role.Button, onClick = onClick)
+            else Modifier
+        )
+    ) {
+        PlaylistCover(summary = summary, modifier = Modifier.fillMaxSize())
+        if (isEditing) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.options_edit),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun AddSongsButton(onClick: () -> Unit) {
+    val outline = MaterialTheme.colorScheme.outline
+    val shape = RoundedCornerShape(20.dp)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .drawBehind {
+                val width = 2.dp.toPx()
+                drawRoundRect(
+                    color = outline,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    cornerRadius = CornerRadius(19.dp.toPx()),
+                    style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.add),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = "Add songs",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 28.dp, end = 28.dp, top = 4.dp, bottom = 16.dp)
+    )
 }

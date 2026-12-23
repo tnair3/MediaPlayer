@@ -22,3 +22,13 @@ fun formatTime(ms: Long): String {
     val seconds = if(totalSeconds > 0) totalSeconds % 60 else 0
     return "%02d:%02d".format(minutes, seconds)
 }
+
+/** A total running time, such as "2h 05m" or "44m". */
+fun formatLongTime(ms: Long): String {
+    val minutes = ms / 60_000
+    return when {
+        minutes >= 60 -> "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}m"
+        minutes > 0 || ms <= 0 -> "${minutes}m"
+        else -> "<1m"
+    }
+}

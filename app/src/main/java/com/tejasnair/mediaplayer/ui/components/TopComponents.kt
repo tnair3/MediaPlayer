@@ -34,11 +34,12 @@ fun FilterRow(
         options = options.map { it.lowercase() },
         selectedIndex = selectedIndex,
         onSelected = onOptionSelected,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
         selectedColour = MaterialTheme.colorScheme.onBackground,
         onSelectedColour = MaterialTheme.colorScheme.background,
         textStyle = MaterialTheme.typography.labelMedium,
-        role = Role.Tab
+        role = Role.Tab,
+        fitLabels = true
     )
 }
 
@@ -86,7 +87,7 @@ fun StandardUIBar(
             modifier = Modifier.align(Alignment.Center)
         )
 
-        if (title == "Recordings" || title == "Vinyls" || title == "Settings") {
+        if (title == "Recordings" || title == "Settings") {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -114,7 +115,6 @@ fun ShowHelpMessage(
 ) {
     val rawBodyText = when (title) {
         "Recordings" -> "This is where your recordings will appear. You can record audio directly in the app and it will be saved here for playback. Placeholder text — replace with your own description."
-        "Vinyls" -> "Vinyls lets you visualise your music as a vinyl record. Define a collection of songs to be listened to in a set order, with each list of songs separated by the side of the vinyl record."
         "Settings" -> "v1.0-alpha3\nFull Aesthetic Overhaul\nBetter implementation of Playlists and Vinyls\nBetter upload screen\n\nv1.0-alpha4\nRecording and Audio Trimming\nLibrary Export\nFurther Aesthetic Customisation"
         else -> "Help is not available for this screen."
     }

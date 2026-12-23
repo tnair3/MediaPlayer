@@ -1,15 +1,9 @@
 package com.tejasnair.mediaplayer.ui.components
 
-import android.net.Uri
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -29,10 +23,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.PinType
-import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
@@ -41,7 +33,6 @@ import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
-import java.util.UUID
 
 /**
  * Actions for one song. Play queues the whole of [playlist] from this song, and [source] says
@@ -60,12 +51,10 @@ fun SongSheet(
     onOpenPlayer: () -> Unit,
     onGoToAlbum: (() -> Unit)? = null
 ) {
-    val playlists by libraryViewModel.allPlaylists.collectAsState()
+    val playlists by libraryViewModel.playlistSummaries.collectAsState()
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
-    var showNewPlaylistDialog by remember { mutableStateOf(false) }
-    var newPlaylistName by remember { mutableStateOf("") }
 
     if (showDeleteDialog) {
         DeleteConfirmationDialog(
@@ -81,202 +70,17 @@ fun SongSheet(
     }
 
     if (showPlaylistPicker) {
-        AlertDialog(
-            onDismissRequest = { showPlaylistPicker = false },
-            title = { Text("Add to Playlist") },
-            text = {
-                LazyColumn {
-                    item {
-                        TextButton(
-                            onClick = {
-                                showPlaylistPicker = false
-                                showNewPlaylistDialog = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Start
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.add),
-                                    contentDescription = "New",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    "New Playlist",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-                    }
-                    if (playlists.isEmpty()) {
-                        item {
-                            Text(
-                                "No playlists yet",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-                    }
-                    else {
-                        items(playlists) { pl ->
-                            val count by libraryViewModel.getPlaylistSongCount(pl.playlistId)
-                                .collectAsState(initial = 0)
-                            TextButton(
-                                onClick = {
-                                    libraryViewModel.addSongToPlaylist(song.songId, pl.playlistId)
-                                    showPlaylistPicker = false
-                                    onDismiss()
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Start
-                                ) {
-                                    Icon(
-                                        painterResource(R.drawable.song_options_playlist),
-                                        contentDescription = "Add to Playlist",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            pl.playlistName,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            "$count songs",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        PlaylistPicker(
+            playlists = playlists,
+            onPick = { playlistId ->
+                libraryViewModel.addSongToPlaylist(song.songId, playlistId)
+                onDismiss()
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showPlaylistPicker = false }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (showNewPlaylistDialog) {
-        var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-        val imagePickerLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.GetContent()
-        ) { uri: Uri? -> selectedImageUri = uri }
-
-        AlertDialog(
-            onDismissRequest = {
-                showNewPlaylistDialog = false
-                newPlaylistName = ""
-                selectedImageUri = null
+            onCreate = { name, cover ->
+                libraryViewModel.createPlaylist(name, cover, songIds = listOf(song.songId))
+                onDismiss()
             },
-            title = {
-                Text(
-                    text = "New Playlist",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { imagePickerLauncher.launch("image/*") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (selectedImageUri != null) {
-                            Image(
-                                painter = rememberAsyncImagePainter(model = selectedImageUri),
-                                contentDescription = "Selected artwork",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.options_edit),
-                                    contentDescription = "Upload Art",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Add Cover",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = newPlaylistName,
-                        onValueChange = { newPlaylistName = it },
-                        label = { Text("Title (Required)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newPlaylistName.isNotBlank(),
-                    onClick = {
-                        val newId = UUID.randomUUID().toString()
-                        var savedArtPath: String? = null
-                        selectedImageUri?.let { uri ->
-                            savedArtPath = libraryViewModel.copyImageToInternalStorage(uri, newId)
-                        }
-                        val newPlaylist = Playlist(
-                            playlistId = newId,
-                            playlistName = newPlaylistName.trim(),
-                            playlistArtUri = savedArtPath
-                        )
-                        libraryViewModel.createPlaylistWithId(newPlaylist, songIds = listOf(song.songId))
-                        showNewPlaylistDialog = false
-                        newPlaylistName = ""
-                        selectedImageUri = null
-                        onDismiss()
-                    }
-                ) { Text("Create & Add") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showNewPlaylistDialog = false
-                    selectedImageUri = null
-                }) { Text("Cancel") }
-            },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = MaterialTheme.colorScheme.surface
+            onDismiss = { showPlaylistPicker = false }
         )
     }
 

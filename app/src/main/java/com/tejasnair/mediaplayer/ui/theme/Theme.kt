@@ -83,6 +83,11 @@ internal fun SongTheme(
     )
 }
 
+/** The current song's colours, for marking it in a list that keeps the app's colours. */
+@Composable
+internal fun currentSongColours(): ColorScheme =
+    rememberSeedScheme(LocalSongSeed.current, LocalAppearance.current.theme == AppTheme.BLACK, tinted = true)
+
 /** Follows the player colours setting: the current song, or the same colours as the app. */
 @Composable
 internal fun PlayerTheme(content: @Composable () -> Unit) {
