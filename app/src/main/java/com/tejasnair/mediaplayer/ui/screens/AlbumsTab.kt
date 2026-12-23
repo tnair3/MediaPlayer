@@ -46,11 +46,15 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
 import com.tejasnair.mediaplayer.data.model.coverUri
+import com.tejasnair.mediaplayer.ui.components.AlbumGridCorner
 import com.tejasnair.mediaplayer.ui.components.LocalAlbumPeek
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.albumCoverKey
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.coverGlows
+import com.tejasnair.mediaplayer.ui.components.rememberCoverFlight
 import com.tejasnair.mediaplayer.ui.components.rememberCoverGlows
+import com.tejasnair.mediaplayer.ui.components.rememberCoverRequest
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 
 private val SidePadding = 20.dp
@@ -99,18 +103,24 @@ private fun AlbumCover(album: AlbumSummary, onOpen: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val currentOnOpen by rememberUpdatedState(onOpen)
 
+    val flight = rememberCoverFlight(
+        key = albumCoverKey(album.album, album.albumArtists),
+        corner = AlbumGridCorner,
+        otherCorner = PageCoverCorner
+    )
+
     var isPressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (isPressed) 0.96f else 1f, label = "coverPress")
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier = flight.modifier
             .aspectRatio(1f)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(flight.corner))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(album) {
                 detectTapGestures(
@@ -144,7 +154,7 @@ private fun AlbumCover(album: AlbumSummary, onOpen: () -> Unit) {
         val cover = album.coverUri
         if (cover != null) {
             AsyncImage(
-                model = cover,
+                model = rememberCoverRequest(cover),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

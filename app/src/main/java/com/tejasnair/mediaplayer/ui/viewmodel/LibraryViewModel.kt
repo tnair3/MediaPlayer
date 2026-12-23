@@ -44,23 +44,25 @@ class LibraryViewModel(
 
     // --- DATA STREAMS ---
 
+    // Kept up to date all the time, so a tab opens with its songs instead of flashing its empty page first
+
     val allSongs: StateFlow<List<Song>> = songRepository.allSongs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val favouriteSongs: StateFlow<List<Song>> = songRepository.favouriteSongs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val albums: StateFlow<List<AlbumSummary>> = songRepository.albums
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val allPlaylists: StateFlow<List<Playlist>> = playlistRepository.allPlaylists
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val playlistSummaries: StateFlow<List<PlaylistSummary>> = playlistRepository.summaries
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val allVinyls: StateFlow<List<FullVinylRecord>> = vinylRepository.allVinyls
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch { songRepository.createMissingGlows() }

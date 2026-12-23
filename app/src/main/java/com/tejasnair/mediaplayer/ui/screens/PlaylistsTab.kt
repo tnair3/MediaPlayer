@@ -31,8 +31,11 @@ import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.PlaylistCover
+import com.tejasnair.mediaplayer.ui.components.PlaylistRowCorner
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.formatLongTime
+import com.tejasnair.mediaplayer.ui.components.playlistCoverKey
+import com.tejasnair.mediaplayer.ui.components.rememberCoverFlight
 
 /** The library's playlists tab. */
 @Composable
@@ -61,6 +64,11 @@ fun PlaylistsTab(
 @Composable
 private fun PlaylistCard(summary: PlaylistSummary, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
+    val flight = rememberCoverFlight(
+        key = playlistCoverKey(summary.playlist.playlistId),
+        corner = PlaylistRowCorner,
+        otherCorner = PageCoverCorner
+    )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -75,9 +83,9 @@ private fun PlaylistCard(summary: PlaylistSummary, onClick: () -> Unit) {
     ) {
         PlaylistCover(
             summary = summary,
-            modifier = Modifier
+            modifier = flight.modifier
                 .size(76.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(flight.corner))
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(

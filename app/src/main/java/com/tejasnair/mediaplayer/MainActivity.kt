@@ -12,7 +12,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,7 +21,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,6 +52,8 @@ import com.tejasnair.mediaplayer.data.repository.VinylRepository
 import com.tejasnair.mediaplayer.ui.components.AlbumPeek
 import com.tejasnair.mediaplayer.ui.components.AlbumPeekState
 import com.tejasnair.mediaplayer.ui.components.BottomDock
+import com.tejasnair.mediaplayer.ui.components.CoverFlightPage
+import com.tejasnair.mediaplayer.ui.components.CoverFlights
 import com.tejasnair.mediaplayer.ui.components.ExpandingPlayerBound
 import com.tejasnair.mediaplayer.ui.components.LocalAlbumPeek
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
@@ -62,10 +62,14 @@ import com.tejasnair.mediaplayer.ui.components.UploadToast
 import com.tejasnair.mediaplayer.ui.components.dockPadding
 import com.tejasnair.mediaplayer.ui.components.rememberPlayerSheetState
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
+import com.tejasnair.mediaplayer.ui.navigation.ALBUM_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_PICKER_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.backEnter
+import com.tejasnair.mediaplayer.ui.navigation.backExit
+import com.tejasnair.mediaplayer.ui.navigation.openEnter
+import com.tejasnair.mediaplayer.ui.navigation.openExit
 import com.tejasnair.mediaplayer.ui.navigation.openTab
-import com.tejasnair.mediaplayer.ui.navigation.pageEnter
-import com.tejasnair.mediaplayer.ui.navigation.pageExit
 import com.tejasnair.mediaplayer.ui.navigation.showsDock
 import com.tejasnair.mediaplayer.ui.screens.*
 import com.tejasnair.mediaplayer.ui.theme.MediaPlayerTheme
@@ -183,7 +187,7 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    CompositionLocalProvider(
+                    CoverFlights(
                         LocalDockPadding provides dockPadding(sheetState, hasSong),
                         LocalAlbumPeek provides albumPeek
                     ) {
@@ -191,15 +195,19 @@ class MainActivity : ComponentActivity() {
                             navController = navController,
                             startDestination = BottomTab.HOME.route,
                             modifier = Modifier.fillMaxSize(),
-                            enterTransition = { pageEnter(SlideDirection.Left) },
-                            exitTransition = { pageExit(SlideDirection.Left) },
-                            popEnterTransition = { pageEnter(SlideDirection.Right) },
-                            popExitTransition = { pageExit(SlideDirection.Right) },
-                            predictivePopEnterTransition = { pageEnter(SlideDirection.Right) },
-                            predictivePopExitTransition = { pageExit(SlideDirection.Right) }
+                            enterTransition = { openEnter() },
+                            exitTransition = { openExit() },
+                            popEnterTransition = { backEnter() },
+                            popExitTransition = { backExit() },
+                            predictivePopEnterTransition = { backEnter() },
+                            predictivePopExitTransition = { backExit() }
                         ) {
                             composable("home") { HomeScreen(libraryViewModel, navController) }
-                            composable("library") { LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
+                            composable("library") {
+                                CoverFlightPage {
+                                    LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer)
+                                }
+                            }
                             composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, navController) }
                             composable("upload") { UploadScreen(navController, uploadViewModel) }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
@@ -217,7 +225,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             composable(
-                                route = "album/{albumName}/{albumArtist}",
+                                route = ALBUM_ROUTE,
                                 arguments = listOf(
                                     navArgument("albumName") { type = NavType.StringType },
                                     navArgument("albumArtist") { type = NavType.StringType }
@@ -225,14 +233,18 @@ class MainActivity : ComponentActivity() {
                             ) { backStackEntry ->
                                 val name = backStackEntry.arguments?.getString("albumName") ?: ""
                                 val artist = backStackEntry.arguments?.getString("albumArtist") ?: ""
-                                AlbumScreen(name, artist, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                CoverFlightPage {
+                                    AlbumScreen(name, artist, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                }
                             }
                             composable(
-                                route = "playlist/{playlistId}",
+                                route = PLAYLIST_ROUTE,
                                 arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
                             ) { backStackEntry ->
                                 val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
-                                PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                CoverFlightPage {
+                                    PlaylistScreen(playlistId, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                }
                             }
                             composable(
                                 route = PLAYLIST_PICKER_ROUTE,

@@ -62,6 +62,7 @@ import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.PlaylistCover
+import com.tejasnair.mediaplayer.ui.components.PlaylistRowCorner
 import com.tejasnair.mediaplayer.ui.components.SongCard
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.StatusBarFade
@@ -70,6 +71,7 @@ import com.tejasnair.mediaplayer.ui.components.UndoBar
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.formatLongTime
 import com.tejasnair.mediaplayer.ui.components.headerScroll
+import com.tejasnair.mediaplayer.ui.components.playlistCoverKey
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.navigation.openPlaylistPicker
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
@@ -184,6 +186,8 @@ private fun PlaylistPage(
                     subtitle = "",
                     details = "${countOf(summary.songCount, "song")} · ${formatLongTime(summary.durationMs)}",
                     glowCovers = playlist.playlistArtUri?.let { listOf(it) } ?: summary.covers,
+                    coverKey = playlistCoverKey(id),
+                    listCorner = PlaylistRowCorner,
                     coverSize = 236.dp,
                     buttons = {
                         CollectionButtons(

@@ -33,7 +33,7 @@ fun PlaylistCover(summary: PlaylistSummary, modifier: Modifier = Modifier) {
             covers.size >= 4 -> Column {
                 covers.take(4).chunked(2).forEach { pair ->
                     Row(modifier = Modifier.weight(1f)) {
-                        pair.forEach { cover -> CoverImage(cover, Modifier.weight(1f).fillMaxSize()) }
+                        pair.forEach { cover -> CoverImage(cover, Modifier.weight(1f).fillMaxSize(), QUARTER_COVER_PX) }
                     }
                 }
             }
@@ -49,6 +49,11 @@ fun PlaylistCover(summary: PlaylistSummary, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CoverImage(path: String, modifier: Modifier) {
-    AsyncImage(model = path, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+private fun CoverImage(path: String, modifier: Modifier, size: Int = COVER_PX) {
+    AsyncImage(
+        model = rememberCoverRequest(path, size),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
 }

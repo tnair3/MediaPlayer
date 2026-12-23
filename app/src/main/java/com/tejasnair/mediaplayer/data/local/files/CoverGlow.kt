@@ -19,6 +19,7 @@ internal const val GLOW_COVER_SIZE = 28
 private const val BLUR_RADIUS = 5
 private const val BLUR_PASSES = 3
 private const val SATURATION = 1.3f
+private const val MAX_LOADED = 150
 
 /**
  * Small blurred copies of covers, kept next to the originals. Blurring once and saving it is cheaper
@@ -53,12 +54,22 @@ object CoverGlow {
         }
     }
 
-    suspend fun load(coverPath: String): ImageBitmap? = withContext(Dispatchers.IO) {
+    // The glows used most recently. Each is about 16 KB
+    private val loaded = object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > MAX_LOADED
+    }
+
+    /** A glow that has been used recently, without waiting for it to load. */
+    fun loadedGlow(coverPath: String): ImageBitmap? = synchronized(loaded) { loaded[coverPath] }
+
+    suspend fun load(coverPath: String): ImageBitmap? = loadedGlow(coverPath) ?: withContext(Dispatchers.IO) {
         create(coverPath)?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
+            ?.also { glow -> synchronized(loaded) { loaded[coverPath] = glow } }
     }
 
     /** Deletes a cover together with its glow. */
     fun deleteCover(coverPath: String) {
+        synchronized(loaded) { loaded.remove(coverPath) }
         fileFor(coverPath).delete()
         File(coverPath).delete()
     }

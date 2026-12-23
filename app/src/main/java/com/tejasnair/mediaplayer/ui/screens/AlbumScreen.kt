@@ -24,6 +24,8 @@ import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.PinType
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.model.coverUri
+import com.tejasnair.mediaplayer.ui.components.AlbumGridCorner
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
 import com.tejasnair.mediaplayer.ui.components.DiscHeader
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
@@ -32,9 +34,11 @@ import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.StatusBarFade
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.components.TrackRow
+import com.tejasnair.mediaplayer.ui.components.albumCoverKey
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.formatLongTime
 import com.tejasnair.mediaplayer.ui.components.headerScroll
+import com.tejasnair.mediaplayer.ui.components.rememberCoverRequest
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
@@ -57,8 +61,11 @@ fun AlbumScreen(
         .collectAsState(initial = emptyList())
     val isPinned by remember(albumName, albumArtist) { libraryViewModel.isPinned(PinType.ALBUM, albumName, albumArtist) }
         .collectAsState(initial = false)
-    val cover = songs.firstOrNull()?.let { it.backCoverUri ?: it.songArtUri }
-    val year = songs.firstOrNull()?.year
+    // The library already knows this much, so the page has its cover and details before its songs load
+    val albums by libraryViewModel.albums.collectAsState()
+    val album = albums.find { it.album == albumName && it.albumArtists == albumArtist }
+    val cover = songs.firstOrNull()?.let { it.backCoverUri ?: it.songArtUri } ?: album?.coverUri
+    val year = songs.firstOrNull()?.year ?: album?.year
 
     val listState = rememberLazyListState()
     var selectedSongId by remember { mutableStateOf<String?>(null) }
@@ -92,12 +99,14 @@ fun AlbumScreen(
                     CollectionHeader(
                         title = albumName,
                         subtitle = albumArtist,
-                        details = if (songs.isEmpty()) "" else listOfNotNull(
+                        details = listOfNotNull(
                             year,
-                            countOf(songs.size, "song"),
-                            formatLongTime(songs.sumOf { it.duration })
+                            (if (songs.isEmpty()) album?.songCount else songs.size)?.let { countOf(it, "song") },
+                            songs.sumOf { it.duration }.takeIf { songs.isNotEmpty() }?.let(::formatLongTime)
                         ).joinToString(" · "),
                         glowCovers = listOfNotNull(cover),
+                        coverKey = albumCoverKey(albumName, albumArtist),
+                        listCorner = AlbumGridCorner,
                         buttons = {
                             AlbumButtons(
                                 isPinned = isPinned,
@@ -109,7 +118,7 @@ fun AlbumScreen(
                         }
                     ) { modifier ->
                         AsyncImage(
-                            model = cover,
+                            model = rememberCoverRequest(cover),
                             contentDescription = "Album cover",
                             contentScale = ContentScale.Crop,
                             modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)

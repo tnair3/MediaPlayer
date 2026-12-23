@@ -35,7 +35,7 @@ private const val GRID_SPREAD = 1.55f
 /** The blurred copy of a cover, or null until it is ready. */
 @Composable
 internal fun rememberCoverGlow(coverPath: String?): ImageBitmap? {
-    val glow by produceState<ImageBitmap?>(initialValue = null, coverPath) {
+    val glow by produceState(initialValue = coverPath?.let(CoverGlow::loadedGlow), coverPath) {
         value = coverPath?.let { CoverGlow.load(it) }
     }
     return glow
@@ -44,7 +44,11 @@ internal fun rememberCoverGlow(coverPath: String?): ImageBitmap? {
 /** The blurred copies of [coverPaths], filled in from the first onwards as each is ready. */
 @Composable
 internal fun rememberCoverGlows(coverPaths: List<String?>): Map<String, ImageBitmap> {
-    val glows = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val glows = remember {
+        mutableStateMapOf<String, ImageBitmap>().apply {
+            coverPaths.filterNotNull().forEach { path -> CoverGlow.loadedGlow(path)?.let { put(path, it) } }
+        }
+    }
     LaunchedEffect(coverPaths) {
         coverPaths.filterNotNull().forEach { path ->
             if (path !in glows) CoverGlow.load(path)?.let { glows[path] = it }

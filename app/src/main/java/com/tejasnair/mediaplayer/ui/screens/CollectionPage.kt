@@ -50,14 +50,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
+import com.tejasnair.mediaplayer.ui.components.rememberCoverFlight
 import com.tejasnair.mediaplayer.ui.components.rememberCoverGlows
 
 /** How far a page scrolls before the status bar is fully dimmed. */
 internal const val FADE_DISTANCE_PX = 240
 
+internal val PageCoverCorner = 32.dp
+
 /**
  * The top of an album's or playlist's page: its cover over a glow of the same colours, then its details.
  * [glowCovers] is one cover, or four for a glow from each corner. [titleField] replaces the title while editing.
+ * The cover flies in from the one in the library with the same [coverKey], which has corners of [listCorner].
  */
 @Composable
 internal fun CollectionHeader(
@@ -65,6 +69,8 @@ internal fun CollectionHeader(
     subtitle: String,
     details: String,
     glowCovers: List<String>,
+    coverKey: String,
+    listCorner: Dp,
     buttons: @Composable () -> Unit,
     coverSize: Dp = 262.dp,
     titleField: (@Composable () -> Unit)? = null,
@@ -72,6 +78,7 @@ internal fun CollectionHeader(
 ) {
     val background = MaterialTheme.colorScheme.background
     val glows = rememberCoverGlows(glowCovers)
+    val flight = rememberCoverFlight(coverKey, corner = PageCoverCorner, otherCorner = listCorner, isOpened = true)
 
     Box(modifier = Modifier.fillMaxWidth()) {
         Box(
@@ -115,8 +122,9 @@ internal fun CollectionHeader(
                 Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 14.dp)
+                    .then(flight.modifier)
                     .size(coverSize)
-                    .clip(RoundedCornerShape(32.dp))
+                    .clip(RoundedCornerShape(flight.corner))
             )
             if (titleField != null) {
                 titleField()

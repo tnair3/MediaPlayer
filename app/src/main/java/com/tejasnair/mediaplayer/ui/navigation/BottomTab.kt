@@ -1,14 +1,6 @@
 package com.tejasnair.mediaplayer.ui.navigation
 
 import android.net.Uri
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
 
@@ -22,6 +14,8 @@ enum class BottomTab(val route: String, val label: String, val iconRes: Int) {
     }
 }
 
+const val ALBUM_ROUTE = "album/{albumName}/{albumArtist}"
+const val PLAYLIST_ROUTE = "playlist/{playlistId}"
 const val PLAYLIST_PICKER_ROUTE = "playlist/{playlistId}/add"
 
 /** Pages with their own controls at the bottom, or nothing to do with playback. */
@@ -54,22 +48,3 @@ fun NavController.openAlbum(name: String, artist: String) {
 fun NavController.openPlaylistPicker(playlistId: String) {
     navigate("playlist/$playlistId/add") { launchSingleTop = true }
 }
-
-// Tabs fade into each other, and other pages slide
-
-private const val SLIDE_MILLIS = 300
-private const val FADE_MILLIS = 220
-
-private typealias PageTransition = AnimatedContentTransitionScope<NavBackStackEntry>
-
-private fun PageTransition.isBetweenTabs() =
-    BottomTab.fromRoute(initialState.destination.route) != null &&
-            BottomTab.fromRoute(targetState.destination.route) != null
-
-internal fun PageTransition.pageEnter(direction: SlideDirection): EnterTransition =
-    if (isBetweenTabs()) fadeIn(tween(FADE_MILLIS))
-    else slideIntoContainer(towards = direction, animationSpec = tween(SLIDE_MILLIS))
-
-internal fun PageTransition.pageExit(direction: SlideDirection): ExitTransition =
-    if (isBetweenTabs()) fadeOut(tween(FADE_MILLIS))
-    else slideOutOfContainer(towards = direction, animationSpec = tween(SLIDE_MILLIS))

@@ -8,7 +8,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -18,12 +21,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.*
 import androidx.navigation.NavController
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.ui.components.ActionPill
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
@@ -39,15 +37,26 @@ import com.tejasnair.mediaplayer.ui.components.SortPill
 import com.tejasnair.mediaplayer.ui.components.StatusBarFade
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.headerScroll
+import com.tejasnair.mediaplayer.ui.components.isPageArriving
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
 private val songSorts = listOf(SortOption.SongName, SortOption.SongAlbum, SortOption.SongArtist, SortOption.SongYear)
 private val albumSorts = listOf(SortOption.AlbumName, SortOption.AlbumArtist, SortOption.AlbumYear)
 private val playlistSorts = listOf(SortOption.PlaylistName, SortOption.PlaylistSongCount)
+
+/** Saves a tab's sorting as the option's place in [options] and its direction. */
+internal fun sortSaver(options: List<SortOption>) = listSaver<LibrarySort, Any>(
+    save = { listOf(options.indexOf(it.option), it.ascending) },
+    restore = { (index, ascending) -> LibrarySort(options[index as Int], ascending as Boolean) }
+)
 
 @Composable
 fun LibraryScreen(
@@ -73,16 +82,18 @@ fun LibraryScreen(
     val albumsState = rememberLazyGridState()
     val playlistsState = rememberLazyListState()
     val vinylsState = rememberLazyGridState()
-    var headerHeightPx by remember { mutableIntStateOf(0) }
+    // Saved, so coming back shows the lists straight away without measuring the header first
+    var headerHeightPx by rememberSaveable { mutableIntStateOf(0) }
     val headerHeight = with(LocalDensity.current) { headerHeightPx.toDp() }
 
-    var showSearch by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    // Saved along with the sorting, so coming back finds the lists as they were left
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
 
-    var songSort by remember { mutableStateOf(LibrarySort(SortOption.SongName)) }
-    var albumSort by remember { mutableStateOf(LibrarySort(SortOption.AlbumName)) }
-    var playlistSort by remember { mutableStateOf(LibrarySort(SortOption.PlaylistName)) }
+    var songSort by rememberSaveable(stateSaver = sortSaver(songSorts)) { mutableStateOf(LibrarySort(SortOption.SongName)) }
+    var albumSort by rememberSaveable(stateSaver = sortSaver(albumSorts)) { mutableStateOf(LibrarySort(SortOption.AlbumName)) }
+    var playlistSort by rememberSaveable(stateSaver = sortSaver(playlistSorts)) { mutableStateOf(LibrarySort(SortOption.PlaylistName)) }
 
     // The page being moved to, so the title does not flick through the tabs in between
     val currentPage = pagerState.targetPage
@@ -182,7 +193,8 @@ fun LibraryScreen(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.Top,
-                        beyondViewportPageCount = 1
+                        // The tabs on either side can wait until the page has arrived
+                        beyondViewportPageCount = if (isPageArriving()) 0 else 1
                     ) { pageIndex ->
                         when (pageIndex) {
                             0 -> {
@@ -259,6 +271,7 @@ fun LibraryScreen(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             placeholder = "search your ${options[currentPage].lowercase()}",
+                            focusOnOpen = searchQuery.isEmpty(),
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
                         )
                     }
