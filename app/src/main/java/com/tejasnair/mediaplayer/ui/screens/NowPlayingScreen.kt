@@ -10,8 +10,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -74,7 +76,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
@@ -126,7 +127,7 @@ private val sampleRates = ConcurrentHashMap<String, Int>()
 
 /** Reads the sample rate from the file once, off the main thread. Null until read or if unknown. */
 @Composable
-private fun rememberSampleRate(filePath: String?): Int? {
+internal fun rememberSampleRate(filePath: String?): Int? {
     val rate by produceState(initialValue = filePath?.let { sampleRates[it] }, filePath) {
         if (filePath == null) {
             value = null
@@ -169,21 +170,29 @@ fun NowPlayingScreen(
     HideStatusBar()
     BackHandler(enabled = showQueue) { showQueue = false }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        PlayerBackdrop(artUri = currentSong?.songArtUri)
+    // The queue slides up over the player, which stays still underneath until it is covered
+    AnimatedContent(
+        targetState = showQueue,
+        transitionSpec = {
+            if (targetState) {
+                (slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished)
+                    .apply { targetContentZIndex = 1f }
+            } else {
+                (EnterTransition.None togetherWith slideOutVertically { it })
+                    .apply { targetContentZIndex = -1f }
+            }
+        },
+        label = "playerOrQueue",
+        modifier = Modifier.fillMaxSize()
+    ) { isQueue ->
+        // Each page draws its own background, so nothing shows through while one slides over the other
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            PlayerBackdrop(artUri = currentSong?.songArtUri)
 
-        AnimatedContent(
-            targetState = showQueue,
-            transitionSpec = {
-                if (targetState) slideInHorizontally { it } togetherWith slideOutHorizontally { -it / 3 }
-                else slideInHorizontally { -it / 3 } togetherWith slideOutHorizontally { it }
-            },
-            label = "playerOrQueue"
-        ) { isQueue ->
             if (isQueue) {
                 QueueScreen(
                     libraryViewModel = libraryViewModel,
@@ -315,9 +324,15 @@ private fun PlayerPage(
             .safeDrawingPadding()
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
     ) {
+        var showDetails by remember { mutableStateOf(false) }
+        if (showDetails && song != null) {
+            SongDetailsDialog(song = song, onDismiss = { showDetails = false })
+        }
+
         TopRow(
             album = song?.album.orEmpty(),
             onClose = onClose,
+            onShowDetails = { showDetails = true },
             onClearQueue = {
                 playbackViewModel.dismissQueue()
                 onClose()
@@ -362,11 +377,16 @@ private fun PlayerPage(
 // Top
 
 @Composable
-private fun TopRow(album: String, onClose: () -> Unit, onClearQueue: () -> Unit) {
+private fun TopRow(
+    album: String,
+    onClose: () -> Unit,
+    onShowDetails: () -> Unit,
+    onClearQueue: () -> Unit
+) {
     var showMenu by remember { mutableStateOf(false) }
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        RoundButton(iconRes = R.drawable.chevron_down, contentDescription = "Close player", onClick = onClose)
+        PlayerRoundButton(iconRes = R.drawable.chevron_down, contentDescription = "Close player", onClick = onClose)
 
         Text(
             text = album,
@@ -381,7 +401,7 @@ private fun TopRow(album: String, onClose: () -> Unit, onClearQueue: () -> Unit)
         )
 
         Box {
-            RoundButton(iconRes = R.drawable.options, contentDescription = "More options", onClick = { showMenu = true })
+            PlayerRoundButton(iconRes = R.drawable.options, contentDescription = "More options", onClick = { showMenu = true })
 
             DropdownMenu(
                 expanded = showMenu,
@@ -390,6 +410,14 @@ private fun TopRow(album: String, onClose: () -> Unit, onClearQueue: () -> Unit)
                 shape = RoundedCornerShape(20.dp),
                 containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)
             ) {
+                StyledDropdownItem(
+                    icon = R.drawable.info,
+                    label = "Song details",
+                    tint = MaterialTheme.colorScheme.onSurface
+                ) {
+                    showMenu = false
+                    onShowDetails()
+                }
                 StyledDropdownItem(
                     icon = R.drawable.options_delete,
                     label = "Clear queue",
@@ -404,7 +432,7 @@ private fun TopRow(album: String, onClose: () -> Unit, onClearQueue: () -> Unit)
 }
 
 @Composable
-private fun RoundButton(iconRes: Int, contentDescription: String, onClick: () -> Unit) {
+internal fun PlayerRoundButton(iconRes: Int, contentDescription: String, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

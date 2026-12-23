@@ -31,6 +31,9 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val EXTRA_QUEUE_ENTRY_ID = "queueEntryId"
 
+/** A song taken out of the queue, kept so it can go back in the same place. */
+private class RemovedSong(val item: MediaItem, val index: Int)
+
 /** Everything needed to bring back a queue that was just cleared. */
 private class DismissedQueue(
     val items: List<MediaItem>,
@@ -84,6 +87,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private var dismissedQueue by mutableStateOf<DismissedQueue?>(null)
 
     val canUndoDismiss: Boolean get() = dismissedQueue != null
+
+    // The song removed from the queue last, until it is put back or forgotten
+    private var removedSong by mutableStateOf<RemovedSong?>(null)
+
+    val canUndoRemove: Boolean get() = removedSong != null
 
     // True while several moves are being applied, so the queue is only re-read once at the end
     private var isReordering = false
@@ -159,6 +167,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         originalOrder = emptyList()
         browser?.shuffleModeEnabled = false
         dismissedQueue = null
+        removedSong = null
 
         currentSongId = selectedSong.songId
 
@@ -204,6 +213,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** Stops playback and clears the queue. [undoDismiss] can bring it back. */
     fun dismissQueue() {
+        removedSong = null
         val player = browser
         if (player != null && player.mediaItemCount > 0) {
             dismissedQueue = DismissedQueue(
@@ -233,8 +243,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val dismissed = dismissedQueue ?: return
         dismissedQueue = null
 
-        // The player hands items back without their file, but the request still says where it is
-        val items = dismissed.items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() }
+        val items = dismissed.items.map { it.withFile() }
         player.setMediaItems(items, dismissed.index, dismissed.positionMs)
         player.repeatMode = dismissed.repeatMode
         player.prepare()
@@ -337,10 +346,25 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         updateQueue()
     }
 
+    /** Takes a song out of the queue. The song playing now cannot be removed. [undoRemove] puts it back. */
     fun removeFromQueue(index: Int) {
-        if (index !in currentQueue.indices) return
-        browser?.removeMediaItem(index)
+        val player = browser ?: return
+        if (index !in currentQueue.indices || index == currentQueueIndex) return
+        removedSong = RemovedSong(player.getMediaItemAt(index), index)
+        player.removeMediaItem(index)
         updateQueue()
+    }
+
+    fun undoRemove() {
+        val player = browser ?: return
+        val removed = removedSong ?: return
+        removedSong = null
+        player.addMediaItem(removed.index.coerceAtMost(player.mediaItemCount), removed.item.withFile())
+        updateQueue()
+    }
+
+    fun forgetRemovedSong() {
+        removedSong = null
     }
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
@@ -404,6 +428,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
+
+    // The player hands items back without their file, but the request still says where it is
+    private fun MediaItem.withFile(): MediaItem = buildUpon().setUri(requestMetadata.mediaUri).build()
 
     private fun Song.toMediaItem(entry: QueueEntry = QueueEntry(songId)): MediaItem {
         val file = Uri.fromFile(File(this.filePath))
