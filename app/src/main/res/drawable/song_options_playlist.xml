@@ -4,37 +4,37 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
   <path
-      android:pathData="M16,5H3"
+      android:pathData="M4,6h12"
       android:strokeLineJoin="round"
-      android:strokeWidth="2"
+      android:strokeWidth="1.9"
       android:fillColor="#00000000"
       android:strokeColor="#e3e3e3"
       android:strokeLineCap="round"/>
   <path
-      android:pathData="M11,12H3"
+      android:pathData="M4,11h12"
       android:strokeLineJoin="round"
-      android:strokeWidth="2"
+      android:strokeWidth="1.9"
       android:fillColor="#00000000"
       android:strokeColor="#e3e3e3"
       android:strokeLineCap="round"/>
   <path
-      android:pathData="M16,19H3"
+      android:pathData="M4,16h6"
       android:strokeLineJoin="round"
-      android:strokeWidth="2"
+      android:strokeWidth="1.9"
       android:fillColor="#00000000"
       android:strokeColor="#e3e3e3"
       android:strokeLineCap="round"/>
   <path
-      android:pathData="M18,9v6"
+      android:pathData="M17,14v7"
       android:strokeLineJoin="round"
-      android:strokeWidth="2"
+      android:strokeWidth="1.9"
       android:fillColor="#00000000"
       android:strokeColor="#e3e3e3"
       android:strokeLineCap="round"/>
   <path
-      android:pathData="M21,12h-6"
+      android:pathData="M13.5,17.5h7"
       android:strokeLineJoin="round"
-      android:strokeWidth="2"
+      android:strokeWidth="1.9"
       android:fillColor="#00000000"
       android:strokeColor="#e3e3e3"
       android:strokeLineCap="round"/>

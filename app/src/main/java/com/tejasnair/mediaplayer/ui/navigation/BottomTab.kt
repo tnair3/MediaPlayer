@@ -1,5 +1,6 @@
 package com.tejasnair.mediaplayer.ui.navigation
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterTransition
@@ -40,6 +41,11 @@ fun NavController.openTab(tab: BottomTab, current: BottomTab) {
             restoreState = true
         }
     }
+}
+
+/** Opens an album's page. Albums have no ID, so the name and artist go in the address. */
+fun NavController.openAlbum(name: String, artist: String) {
+    navigate("album/${Uri.encode(name)}/${Uri.encode(artist)}") { launchSingleTop = true }
 }
 
 // Tabs fade into each other, and other pages slide

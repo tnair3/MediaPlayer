@@ -20,6 +20,8 @@ import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.Vinyl
 import com.tejasnair.mediaplayer.data.model.VinylSide
 import com.tejasnair.mediaplayer.data.model.FullVinylRecord
+import com.tejasnair.mediaplayer.data.model.PinType
+import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
@@ -31,6 +33,7 @@ class LibraryViewModel(
     private val songRepository: SongRepository,
     private val playlistRepository: PlaylistRepository,
     private val vinylRepository: VinylRepository,
+    private val pinRepository: PinRepository,
     application: android.app.Application
 ) : AndroidViewModel(application) {
 
@@ -61,6 +64,16 @@ class LibraryViewModel(
 
     fun deleteSong(song: Song) {
         viewModelScope.launch(Dispatchers.IO) { songRepository.deleteSong(song) }
+    }
+
+    // --- PINS ---
+
+    /** For albums, [itemId] is the album name and [albumArtist] is needed too. */
+    fun isPinned(type: PinType, itemId: String, albumArtist: String = ""): Flow<Boolean> =
+        pinRepository.isPinned(type, itemId, albumArtist)
+
+    fun togglePin(type: PinType, itemId: String, albumArtist: String = "") {
+        viewModelScope.launch { pinRepository.togglePin(type, itemId, albumArtist) }
     }
 
     // --- ALBUMS ---
@@ -208,12 +221,13 @@ class LibraryViewModelFactory(
     private val songRepository: SongRepository,
     private val playlistRepository: PlaylistRepository,
     private val vinylRepository: VinylRepository,
+    private val pinRepository: PinRepository,
     private val application: android.app.Application
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LibraryViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return LibraryViewModel(songRepository, playlistRepository, vinylRepository, application) as T
+            return LibraryViewModel(songRepository, playlistRepository, vinylRepository, pinRepository, application) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

@@ -20,8 +20,11 @@ import androidx.media3.common.Timeline
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.tejasnair.mediaplayer.data.local.database.MusicDatabase
 import com.tejasnair.mediaplayer.data.local.files.PlaybackService
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.repository.PlaybackSessionRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -30,6 +33,9 @@ import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val EXTRA_QUEUE_ENTRY_ID = "queueEntryId"
+
+/** A song taken out of the queue, kept so it can go back in the same place. */
+private class RemovedSong(val item: MediaItem, val index: Int)
 
 /** Everything needed to bring back a queue that was just cleared. */
 private class DismissedQueue(
@@ -40,7 +46,8 @@ private class DismissedQueue(
     val wasPlaying: Boolean,
     val repeatMode: Int,
     val isShuffleOn: Boolean,
-    val originalOrder: List<String>
+    val originalOrder: List<String>,
+    val source: QueueSource
 )
 
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
@@ -85,8 +92,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     val canUndoDismiss: Boolean get() = dismissedQueue != null
 
+    // The song removed from the queue last, until it is put back or forgotten
+    private var removedSong by mutableStateOf<RemovedSong?>(null)
+
+    val canUndoRemove: Boolean get() = removedSong != null
+
     // True while several moves are being applied, so the queue is only re-read once at the end
     private var isReordering = false
+
+    // Where the current queue came from, saved with it for continue listening
+    private var queueSource = QueueSource.Library
+
+    private val sessions = PlaybackSessionRepository(
+        MusicDatabase.getDatabase(application).playbackSessionDao()
+    )
 
     // Init
 
@@ -112,10 +131,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 currentPosition = 0L
                 currentSongId = mediaItem?.mediaId
                 updateQueue()
+                saveSession()
             }
 
             override fun onIsPlayingChanged(isPlayingNow: Boolean) {
                 isPlaying = isPlayingNow
+                if (!isPlayingNow) saveSession()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -153,12 +174,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     // Core Playback Controls
 
-    fun playSong(selectedSong: Song, playlist: List<Song>? = null) {
+    /** Plays [playlist] from [selectedSong]. [source] says where the songs came from. */
+    fun playSong(selectedSong: Song, playlist: List<Song>? = null, source: QueueSource = QueueSource.Library) {
         // Always reset shuffle when starting a new queue
         isShuffleOn = false
         originalOrder = emptyList()
         browser?.shuffleModeEnabled = false
         dismissedQueue = null
+        removedSong = null
+        queueSource = source
 
         currentSongId = selectedSong.songId
 
@@ -204,6 +228,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** Stops playback and clears the queue. [undoDismiss] can bring it back. */
     fun dismissQueue() {
+        removedSong = null
         val player = browser
         if (player != null && player.mediaItemCount > 0) {
             dismissedQueue = DismissedQueue(
@@ -214,7 +239,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 wasPlaying = player.isPlaying,
                 repeatMode = repeatMode,
                 isShuffleOn = isShuffleOn,
-                originalOrder = originalOrder
+                originalOrder = originalOrder,
+                source = queueSource
             )
         }
 
@@ -233,8 +259,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val dismissed = dismissedQueue ?: return
         dismissedQueue = null
 
-        // The player hands items back without their file, but the request still says where it is
-        val items = dismissed.items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() }
+        val items = dismissed.items.map { it.withFile() }
         player.setMediaItems(items, dismissed.index, dismissed.positionMs)
         player.repeatMode = dismissed.repeatMode
         player.prepare()
@@ -246,7 +271,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         repeatMode = dismissed.repeatMode
         isShuffleOn = dismissed.isShuffleOn
         originalOrder = dismissed.originalOrder
+        queueSource = dismissed.source
         updateQueue()
+        saveSession()
     }
 
     fun forgetDismissedQueue() {
@@ -337,10 +364,25 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         updateQueue()
     }
 
+    /** Takes a song out of the queue. The song playing now cannot be removed. [undoRemove] puts it back. */
     fun removeFromQueue(index: Int) {
-        if (index !in currentQueue.indices) return
-        browser?.removeMediaItem(index)
+        val player = browser ?: return
+        if (index !in currentQueue.indices || index == currentQueueIndex) return
+        removedSong = RemovedSong(player.getMediaItemAt(index), index)
+        player.removeMediaItem(index)
         updateQueue()
+    }
+
+    fun undoRemove() {
+        val player = browser ?: return
+        val removed = removedSong ?: return
+        removedSong = null
+        player.addMediaItem(removed.index.coerceAtMost(player.mediaItemCount), removed.item.withFile())
+        updateQueue()
+    }
+
+    fun forgetRemovedSong() {
+        removedSong = null
     }
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
@@ -354,6 +396,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private fun prepareIfQueueEmpty(player: MediaBrowser) {
         if (player.mediaItemCount > 0) return
         dismissedQueue = null
+        queueSource = QueueSource.Library
         repeatMode = Player.REPEAT_MODE_OFF
         player.repeatMode = repeatMode
         player.prepare()
@@ -390,6 +433,19 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         currentQueueIndex = if (currentQueue.isEmpty()) -1 else player.currentMediaItemIndex
     }
 
+    /** Saves the queue and position, for continue listening. Called on pause and song change. */
+    private fun saveSession() {
+        val player = browser ?: return
+        val session = sessionFor(
+            source = queueSource,
+            queueSongIds = currentQueue.map { it.songId },
+            index = currentQueueIndex,
+            positionMs = player.currentPosition,
+            now = System.currentTimeMillis()
+        ) ?: return
+        viewModelScope.launch(Dispatchers.IO) { sessions.saveSession(session) }
+    }
+
     private fun startProgressUpdater() {
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
@@ -404,6 +460,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
+
+    // The player hands items back without their file, but the request still says where it is
+    private fun MediaItem.withFile(): MediaItem = buildUpon().setUri(requestMetadata.mediaUri).build()
 
     private fun Song.toMediaItem(entry: QueueEntry = QueueEntry(songId)): MediaItem {
         val file = Uri.fromFile(File(this.filePath))
