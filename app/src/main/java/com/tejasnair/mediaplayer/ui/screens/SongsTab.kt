@@ -2,8 +2,11 @@ package com.tejasnair.mediaplayer.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.data.model.Song
@@ -26,6 +30,8 @@ import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 @Composable
 fun SongsTab(
     songs: List<Song>,
+    listState: LazyListState,
+    headerHeight: Dp,
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
@@ -34,10 +40,12 @@ fun SongsTab(
     var selectedSongId by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = LocalDockPadding.current),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        item { Spacer(Modifier.height(headerHeight)) }
         items(songs) { song ->
             SongCard(
                 song = song,

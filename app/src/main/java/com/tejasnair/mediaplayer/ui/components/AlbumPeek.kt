@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +83,15 @@ fun AlbumPeek(state: AlbumPeekState) {
             // Leaves room for the text when the phone is on its side
             val coverSize = minOf(maxWidth - 84.dp, maxHeight - 200.dp).coerceIn(120.dp, 304.dp)
             val shape = RoundedCornerShape(36.dp)
+
+            rememberCoverGlow(album.coverUri)?.let { glow ->
+                Image(
+                    bitmap = glow,
+                    contentDescription = null,
+                    alpha = 0.7f,
+                    modifier = Modifier.requiredSize(coverSize * GLOW_SCALE)
+                )
+            }
 
             Column(
                 modifier = Modifier

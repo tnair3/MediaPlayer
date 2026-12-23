@@ -11,7 +11,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,17 +25,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.*
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
+import com.tejasnair.mediaplayer.ui.components.StatusBarFade
+import com.tejasnair.mediaplayer.ui.components.headerScroll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Playlist
@@ -49,6 +60,7 @@ import com.tejasnair.mediaplayer.ui.components.ShufflePill
 import com.tejasnair.mediaplayer.ui.components.SortOption
 import com.tejasnair.mediaplayer.ui.components.SortPill
 import com.tejasnair.mediaplayer.ui.components.countOf
+import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -65,6 +77,7 @@ fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
+    tabRetaps: Flow<BottomTab>,
     onOpenPlayer: () -> Unit
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
@@ -77,6 +90,14 @@ fun LibraryScreen(
     val focusManager = LocalFocusManager.current
     val pagerState = rememberPagerState(pageCount = { options.size })
     val coroutineScope = rememberCoroutineScope()
+
+    // The header scrolls away with the tab below it, so each tab's position is kept here
+    val songsState = rememberLazyListState()
+    val albumsState = rememberLazyGridState()
+    val playlistsState = rememberLazyListState()
+    val vinylsState = rememberLazyGridState()
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val headerHeight = with(LocalDensity.current) { headerHeightPx.toDp() }
 
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -259,84 +280,37 @@ fun LibraryScreen(
         )
     }
 
+    fun headerScroll(): Int = pagerState.headerScroll { page ->
+        when (page) {
+            0 -> if (filteredSongs.isEmpty()) 0 else songsState.headerScroll(headerHeightPx)
+            1 -> if (filteredAlbums.isEmpty()) 0 else albumsState.headerScroll(headerHeightPx)
+            2 -> playlistsState.headerScroll(headerHeightPx)
+            else -> vinylsState.headerScroll(headerHeightPx)
+        }
+    }
+
+    LaunchedEffect(tabRetaps) {
+        // Latest, so touching the list to stop it scrolling only ends that one tap
+        tabRetaps.filter { it == BottomTab.LIBRARY }.collectLatest {
+            when (pagerState.currentPage) {
+                0 -> songsState.animateScrollToItem(0)
+                1 -> albumsState.animateScrollToItem(0)
+                2 -> playlistsState.animateScrollToItem(0)
+                else -> vinylsState.animateScrollToItem(0)
+            }
+        }
+    }
+
     ThemedScreen {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
-                .windowInsetsPadding(insets = WindowInsets.safeDrawing.only(sides = WindowInsetsSides.Top))
-        ) {
-            Column(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
                 modifier = Modifier
-                    .fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
             ) {
-                PageHeader(
-                    path = "~/library",
-                    title = "your ${options[currentPage].lowercase()}",
-                    modifier = Modifier.padding(top = 8.dp),
-                    actions = {
-                        if (!isEmpty) {
-                            HeaderButton(
-                                iconRes = if (showSearch) R.drawable.close else R.drawable.search,
-                                contentDescription = if (showSearch) "Close search" else "Search library",
-                                onClick = {
-                                    showSearch = !showSearch
-                                    searchQuery = ""
-                                }
-                            )
-                        }
-                    }
-                )
-
-                if (!isEmpty) {
-                    FilterRow(
-                        options = options,
-                        selectedIndex = currentPage,
-                        onOptionSelected = { index ->
-                            coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                        }
-                    )
-
-                    AnimatedVisibility(visible = showSearch) {
-                        LibrarySearchField(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            placeholder = "search your ${options[currentPage].lowercase()}",
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
-                        )
-                    }
-
-                    LibraryBar(
-                        count = when (currentPage) {
-                            0 -> countOf(filteredSongs.size, "song")
-                            1 -> countOf(filteredAlbums.size, "album")
-                            2 -> countOf(filteredPlaylists.size, "playlist")
-                            else -> countOf(filteredVinyls.size, "record")
-                        }
-                    ) {
-                        when (currentPage) {
-                            0 -> {
-                                if (filteredSongs.isNotEmpty()) {
-                                    ShufflePill(
-                                        onClick = {
-                                            val shuffled = filteredSongs.shuffled()
-                                            playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.Library)
-                                            onOpenPlayer()
-                                        }
-                                    )
-                                }
-                                SortPill(songSort, songSorts, onSort = { songSort = it })
-                            }
-                            1 -> SortPill(albumSort, albumSorts, onSort = { albumSort = it })
-                            2 -> SortPill(playlistSort, playlistSorts, onSort = { playlistSort = it })
-                        }
-                    }
-                }
-
                 if (isEmpty) {
                     EmptyLibrary(R.drawable.disp_empty_library, "Library is Empty", "Upload media to listen")
-                } else {
+                } else if (headerHeightPx > 0) {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
@@ -346,20 +320,29 @@ fun LibraryScreen(
                         when (pageIndex) {
                             0 -> {
                                 if (filteredSongs.isEmpty()) {
-                                    EmptyTab("songs", searchQuery)
+                                    EmptyTab("songs", searchQuery, headerHeight)
                                 } else {
-                                    SongsTab(filteredSongs, libraryViewModel, playbackViewModel, navController, onOpenPlayer)
+                                    SongsTab(
+                                        songs = filteredSongs,
+                                        listState = songsState,
+                                        headerHeight = headerHeight,
+                                        libraryViewModel = libraryViewModel,
+                                        playbackViewModel = playbackViewModel,
+                                        navController = navController,
+                                        onOpenPlayer = onOpenPlayer
+                                    )
                                 }
                             }
                             1 -> {
                                 if (filteredAlbums.isEmpty()) {
-                                    EmptyTab("albums", searchQuery)
+                                    EmptyTab("albums", searchQuery, headerHeight)
                                 } else {
-                                    AlbumsTab(filteredAlbums, navController)
+                                    AlbumsTab(filteredAlbums, albumsState, headerHeight, navController)
                                 }
                             }
                             2 -> {
                                 LazyColumn(
+                                    state = playlistsState,
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(
@@ -369,6 +352,7 @@ fun LibraryScreen(
                                         end = 0.dp
                                     )
                                 ) {
+                                    item(key = "header") { Spacer(Modifier.height(headerHeight)) }
                                     item(key = "create_playlist") {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -531,20 +515,95 @@ fun LibraryScreen(
                                     }
                                 }
                             }
-                            3 -> VinylsTab(filteredVinyls, navController, libraryViewModel)
+                            3 -> VinylsTab(filteredVinyls, vinylsState, headerHeight, navController, libraryViewModel)
                         }
                     }
                 }
             }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .offset { IntOffset(x = 0, y = -headerScroll()) }
+                    .onSizeChanged { headerHeightPx = it.height }
+                    .windowInsetsPadding(insets = WindowInsets.safeDrawing.only(sides = WindowInsetsSides.Top))
+            ) {
+                PageHeader(
+                    path = "~/library",
+                    title = "your ${options[currentPage].lowercase()}",
+                    modifier = Modifier.padding(top = 8.dp),
+                    actions = {
+                        if (!isEmpty) {
+                            HeaderButton(
+                                iconRes = if (showSearch) R.drawable.close else R.drawable.search,
+                                contentDescription = if (showSearch) "Close search" else "Search library",
+                                onClick = {
+                                    showSearch = !showSearch
+                                    searchQuery = ""
+                                }
+                            )
+                        }
+                    }
+                )
+
+                if (!isEmpty) {
+                    FilterRow(
+                        options = options,
+                        selectedIndex = currentPage,
+                        onOptionSelected = { index ->
+                            coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                        }
+                    )
+
+                    AnimatedVisibility(visible = showSearch) {
+                        LibrarySearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = "search your ${options[currentPage].lowercase()}",
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
+                        )
+                    }
+
+                    LibraryBar(
+                        count = when (currentPage) {
+                            0 -> countOf(filteredSongs.size, "song")
+                            1 -> countOf(filteredAlbums.size, "album")
+                            2 -> countOf(filteredPlaylists.size, "playlist")
+                            else -> countOf(filteredVinyls.size, "record")
+                        }
+                    ) {
+                        when (currentPage) {
+                            0 -> {
+                                if (filteredSongs.isNotEmpty()) {
+                                    ShufflePill(
+                                        onClick = {
+                                            val shuffled = filteredSongs.shuffled()
+                                            playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.Library)
+                                            onOpenPlayer()
+                                        }
+                                    )
+                                }
+                                SortPill(songSort, songSorts, onSort = { songSort = it })
+                            }
+                            1 -> SortPill(albumSort, albumSorts, onSort = { albumSort = it })
+                            2 -> SortPill(playlistSort, playlistSorts, onSort = { playlistSort = it })
+                        }
+                    }
+                }
+            }
+
+            StatusBarFade(amount = { if (headerHeightPx == 0) 0f else headerScroll().toFloat() / headerHeightPx })
         }
     }
 }
 
 @Composable
-private fun EmptyTab(items: String, searchQuery: String) {
-    if (searchQuery.isBlank()) {
-        EmptyLibrary(R.drawable.disp_empty_library, "No ${items.replaceFirstChar { it.uppercase() }}", "Upload media to listen")
-    } else {
-        EmptyLibrary(R.drawable.disp_empty_library, "No Results", "No $items match \"$searchQuery\"")
+private fun EmptyTab(items: String, searchQuery: String, headerHeight: Dp) {
+    Box(modifier = Modifier.padding(top = headerHeight)) {
+        if (searchQuery.isBlank()) {
+            EmptyLibrary(R.drawable.disp_empty_library, "No ${items.replaceFirstChar { it.uppercase() }}", "Upload media to listen")
+        } else {
+            EmptyLibrary(R.drawable.disp_empty_library, "No Results", "No $items match \"$searchQuery\"")
+        }
     }
 }

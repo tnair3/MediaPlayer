@@ -41,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -165,6 +166,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 val navController = rememberNavController()
                 val albumPeek = remember { AlbumPeekState() }
+                // Sent when a tab is tapped while its first page is already open, to scroll it to the top
+                val tabRetaps = remember { MutableSharedFlow<BottomTab>(extraBufferCapacity = 1) }
                 val currentEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
 
@@ -195,7 +198,7 @@ class MainActivity : ComponentActivity() {
                             predictivePopExitTransition = { pageExit(SlideDirection.Right) }
                         ) {
                             composable("home") { HomeScreen(libraryViewModel, navController) }
-                            composable("library") { LibraryScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
+                            composable("library") { LibraryScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
                             composable("settings") { SettingsScreen(settingsViewModel, libraryViewModel, navController) }
                             composable("upload") { UploadScreen(navController, uploadViewModel) }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, openPlayer) }
@@ -245,7 +248,8 @@ class MainActivity : ComponentActivity() {
                             sheetState = sheetState,
                             selectedTab = selectedTab,
                             onTabSelected = { tab ->
-                                navController.openTab(tab, current = selectedTab)
+                                if (tab.route == currentRoute) tabRetaps.tryEmit(tab)
+                                else navController.openTab(tab, current = selectedTab)
                                 selectedTab = tab
                             },
                             onOpenPlayer = openPlayer,

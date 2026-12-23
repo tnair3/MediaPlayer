@@ -123,6 +123,7 @@ class MediaScanner(
 
                 val updatedSong = song.copy(filePath = destinationFile.absolutePath)
 
+                timed("glow", sb) { updatedSong.songArtUri?.let(CoverGlow::create) }
                 timed("dbInsert", sb) { songRepository.insert(updatedSong) }
                 Log.d("MediaScanner", "Imported: ${updatedSong.title} — ${destinationFile.absolutePath}")
                 Log.d("ImportTiming", "${updatedSong.title}: $sb size=${destinationFile.length() / 1024}KB")

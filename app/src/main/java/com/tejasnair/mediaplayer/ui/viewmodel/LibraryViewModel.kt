@@ -54,6 +54,10 @@ class LibraryViewModel(
     val allVinyls: StateFlow<List<FullVinylRecord>> = vinylRepository.allVinyls
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    init {
+        viewModelScope.launch { songRepository.createMissingGlows() }
+    }
+
     // --- SONG ACTIONS ---
 
     fun getSong(songId: String): Flow<Song?> = songRepository.getSongById(songId)

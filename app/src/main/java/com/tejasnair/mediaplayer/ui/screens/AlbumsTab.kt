@@ -6,10 +6,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +40,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -44,24 +49,46 @@ import com.tejasnair.mediaplayer.data.model.coverUri
 import com.tejasnair.mediaplayer.ui.components.LocalAlbumPeek
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.countOf
+import com.tejasnair.mediaplayer.ui.components.coverGlows
+import com.tejasnair.mediaplayer.ui.components.rememberCoverGlows
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
+
+private val SidePadding = 20.dp
+private val Spacing = 16.dp
 
 /** The library's albums tab: covers only, with the details shown while one is held down. */
 @Composable
-fun AlbumsTab(albums: List<AlbumSummary>, navController: NavController) {
-    LazyVerticalGrid(
-        // Two across on a phone, and more on a wider screen
-        columns = GridCells.Adaptive(minSize = 130.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = LocalDockPadding.current),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        items(albums) { album ->
-            AlbumCover(
-                album = album,
-                onOpen = { navController.openAlbum(album.album, album.albumArtists) }
-            )
+fun AlbumsTab(
+    albums: List<AlbumSummary>,
+    gridState: LazyGridState,
+    headerHeight: Dp,
+    navController: NavController
+) {
+    val covers = remember(albums) { albums.map { it.coverUri } }
+    val glows = rememberCoverGlows(covers)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .coverGlows(gridState, covers, glows, sidePadding = SidePadding, spacing = Spacing)
+        )
+        LazyVerticalGrid(
+            // Two across on a phone, and more on a wider screen
+            columns = GridCells.Adaptive(minSize = 130.dp),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = SidePadding, end = SidePadding, bottom = LocalDockPadding.current),
+            horizontalArrangement = Arrangement.spacedBy(Spacing),
+            verticalArrangement = Arrangement.spacedBy(Spacing)
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(headerHeight)) }
+            items(albums) { album ->
+                AlbumCover(
+                    album = album,
+                    onOpen = { navController.openAlbum(album.album, album.albumArtists) }
+                )
+            }
         }
     }
 }
