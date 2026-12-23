@@ -36,6 +36,11 @@ android {
             )
             buildConfigField("String", "BUILD_DATE", "\"${SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())}\"")
         }
+        
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
 
         debug {
             buildConfigField("String", "BUILD_DATE", "\"${SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())}\"")
