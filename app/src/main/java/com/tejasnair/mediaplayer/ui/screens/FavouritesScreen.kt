@@ -1,329 +1,147 @@
 package com.tejasnair.mediaplayer.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
-import kotlin.collections.emptyList
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.PageHeader
+import com.tejasnair.mediaplayer.ui.components.SongCard
 import com.tejasnair.mediaplayer.ui.components.SongSheet
-import com.tejasnair.mediaplayer.ui.components.formatTime
+import com.tejasnair.mediaplayer.ui.components.StatusBarFade
+import com.tejasnair.mediaplayer.ui.components.countOf
+import com.tejasnair.mediaplayer.ui.components.formatLongTime
+import com.tejasnair.mediaplayer.ui.components.headerScroll
+import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 
 @Composable
 fun FavouritesScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
+    tabRetaps: Flow<BottomTab>,
     onOpenPlayer: () -> Unit
 ) {
-    val songs by libraryViewModel.favouriteSongs.collectAsState(initial = emptyList())
-    var selectedSong by remember { mutableStateOf<Song?>(value = null) }
+    val songs by libraryViewModel.favouriteSongs.collectAsState()
+    val listState = rememberLazyListState()
+    var selectedSongId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(key1 = songs) {
-        if (selectedSong != null && selectedSong !in songs) {
-            selectedSong = null
-        }
+    LaunchedEffect(tabRetaps) {
+        tabRetaps.filter { it == BottomTab.FAVOURITES }.collectLatest { listState.animateScrollToItem(0) }
+    }
+
+    fun play(queue: List<Song>) {
+        playbackViewModel.playSong(queue.first(), queue, source = QueueSource.Favourites)
+        onOpenPlayer()
     }
 
     ThemedScreen {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        if (songs.isEmpty()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                FavouritesHeader(songs)
+                EmptyLibrary(
+                    imageId = R.drawable.song_favourite_none,
+                    primaryText = "No Favourites",
+                    secondaryText = "Tap the heart on any song"
                 )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = LocalDockPadding.current)
             ) {
-                // Decorative header card
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .clip(shape = RoundedCornerShape(size = 20.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
-                                )
+                item(key = "header") {
+                    Column {
+                        FavouritesHeader(songs)
+                        Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+                            PlayAndShuffle(
+                                enabled = true,
+                                onPlay = { play(songs) },
+                                onShuffle = { play(songs.shuffled()) }
                             )
-                        )
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 8.dp)
-                        ) {
-                            Text(
-                                text = "Liked Songs",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text =
-                                    if (songs.isEmpty()) "No songs yet"
-                                    else "${songs.size} song${if (songs.size == 1) "" else "s"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                            )
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            // Large decorative heart
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.song_favourite_true),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-
-                            // Options button
-                            IconButton(
-                                modifier = Modifier,
-                                onClick = {  }
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.options),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
                         }
                     }
                 }
-
-                // Play + Shuffle row
-                if (songs.isNotEmpty()) {
-                    Row(
+                items(songs, key = { it.songId }) { song ->
+                    SongCard(
+                        song = song,
+                        isCurrent = song.songId == playbackViewModel.currentSongId,
+                        isPlaying = playbackViewModel.isPlaying,
+                        onClick = { selectedSongId = song.songId },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(bottom = 12.dp, top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = {
-                                if (songs.isNotEmpty()) playbackViewModel.playSong(
-                                    selectedSong = songs.first(),
-                                    playlist = songs,
-                                    source = QueueSource.Favourites
-                                )
-                                onOpenPlayer()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                            contentPadding = PaddingValues()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        MaterialTheme.colorScheme.primary
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.song_play),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Play", color = MaterialTheme.colorScheme.onPrimary)
-                                }
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                if (songs.isNotEmpty()) {
-                                    val shuffled = songs.shuffled()
-                                    playbackViewModel.playSong(
-                                        selectedSong = shuffled.first(),
-                                        playlist = shuffled,
-                                        source = QueueSource.Favourites
-                                    )
-                                }
-                                onOpenPlayer()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.song_shuffle),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Shuffle")
-                        }
-                    }
-                }
-
-                // Gradient divider
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.outlineVariant,
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                if (songs.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EmptyLibrary(
-                            imageId = R.drawable.song_favourite_none,
-                            primaryText = "No favourites yet",
-                            secondaryText = "Tap the heart icon on any song"
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(
-                            bottom = LocalDockPadding.current,
-                            top = 0.dp,
-                            start = 0.dp,
-                            end = 0.dp
-                        )
-                    ) {
-                        items(songs) { item ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectedSong = item }
-                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                            ) {
-                                // Outer card-like row container
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                                ) {
-
-                                    AsyncImage(
-                                        model = item.songArtUri,
-                                        contentDescription = "Art",
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-
-                                    Spacer(modifier = Modifier.width(12.dp))
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.title,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${item.artists} • ${formatTime(ms = item.duration)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                            .animateItem()
+                            .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+                    )
                 }
             }
+            StatusBarFade(amount = { listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat() })
         }
+    }
 
-        selectedSong?.let { song ->
-            SongSheet(
-                song = song,
-                playlist = songs,
-                source = QueueSource.Favourites,
-                libraryViewModel = libraryViewModel,
-                playbackViewModel = playbackViewModel,
-                onDelete = { libraryViewModel.deleteSong(it) },
-                onDismiss = { selectedSong = null },
-                onOpenPlayer = onOpenPlayer,
-                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
+    // Closes by itself if the song stops being a favourite
+    songs.find { it.songId == selectedSongId }?.let { song ->
+        SongSheet(
+            song = song,
+            playlist = songs,
+            source = QueueSource.Favourites,
+            libraryViewModel = libraryViewModel,
+            playbackViewModel = playbackViewModel,
+            onDelete = { libraryViewModel.deleteSong(it) },
+            onDismiss = { selectedSongId = null },
+            onOpenPlayer = onOpenPlayer,
+            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
+        )
+    }
+}
+
+@Composable
+private fun FavouritesHeader(songs: List<Song>) {
+    Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+        PageHeader(
+            path = "~/library",
+            command = "filter --favourites",
+            title = "songs you love",
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        if (songs.isNotEmpty()) {
+            Text(
+                text = "${countOf(songs.size, "song")} · ${formatLongTime(songs.sumOf { it.duration })}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)
             )
         }
     }
