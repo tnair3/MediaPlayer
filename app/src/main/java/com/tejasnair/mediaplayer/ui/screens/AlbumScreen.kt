@@ -1,21 +1,13 @@
 package com.tejasnair.mediaplayer.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +26,6 @@ import com.tejasnair.mediaplayer.data.model.PinType
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
 import com.tejasnair.mediaplayer.ui.components.DiscHeader
-import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.PlaylistPicker
 import com.tejasnair.mediaplayer.ui.components.SongSheet
@@ -106,7 +97,7 @@ fun AlbumScreen(
                             countOf(songs.size, "song"),
                             formatLongTime(songs.sumOf { it.duration })
                         ).joinToString(" · "),
-                        glowCover = cover,
+                        glowCovers = listOfNotNull(cover),
                         buttons = {
                             AlbumButtons(
                                 isPinned = isPinned,
@@ -183,8 +174,6 @@ fun AlbumScreen(
     }
 }
 
-private const val FADE_DISTANCE_PX = 240
-
 @Composable
 private fun AlbumButtons(
     isPinned: Boolean,
@@ -193,51 +182,23 @@ private fun AlbumButtons(
     onAddToQueue: () -> Unit,
     onOpenDialog: (AlbumDialog) -> Unit
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp)
-    ) {
-        HeaderButton(R.drawable.nav_back_arrow, "Back", onBack)
-        Spacer(Modifier.weight(1f))
-        HeaderButton(
-            iconRes = R.drawable.pin,
-            contentDescription = if (isPinned) "Unpin from Home" else "Pin to Home",
-            onClick = onTogglePin,
-            tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
-        )
-        Box {
-            HeaderButton(R.drawable.options, "Album options", onClick = { showMenu = true })
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false },
-                shape = RoundedCornerShape(20.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.width(220.dp)
-            ) {
-                fun choose(action: () -> Unit) {
-                    showMenu = false
-                    action()
-                }
-                StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") { choose(onAddToQueue) }
-                StyledDropdownItem(R.drawable.song_options_playlist, "Add to playlist") {
-                    choose { onOpenDialog(AlbumDialog.PLAYLISTS) }
-                }
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-                StyledDropdownItem(R.drawable.options_edit, "Edit details") { choose { onOpenDialog(AlbumDialog.EDIT) } }
-                StyledDropdownItem(R.drawable.options_deletesome, "Delete songs") {
-                    choose { onOpenDialog(AlbumDialog.DELETE_SONGS) }
-                }
-                StyledDropdownItem(R.drawable.options_delete, "Delete album", tint = MaterialTheme.colorScheme.error) {
-                    choose { onOpenDialog(AlbumDialog.DELETE_ALBUM) }
-                }
-            }
+    CollectionButtons(
+        isPinned = isPinned,
+        onBack = onBack,
+        onTogglePin = onTogglePin,
+        optionsLabel = "Album options"
+    ) { choose ->
+        StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") { choose(onAddToQueue) }
+        StyledDropdownItem(R.drawable.song_options_playlist, "Add to playlist") {
+            choose { onOpenDialog(AlbumDialog.PLAYLISTS) }
+        }
+        MenuDivider()
+        StyledDropdownItem(R.drawable.options_edit, "Edit details") { choose { onOpenDialog(AlbumDialog.EDIT) } }
+        StyledDropdownItem(R.drawable.options_deletesome, "Delete songs") {
+            choose { onOpenDialog(AlbumDialog.DELETE_SONGS) }
+        }
+        StyledDropdownItem(R.drawable.options_delete, "Delete album", tint = MaterialTheme.colorScheme.error) {
+            choose { onOpenDialog(AlbumDialog.DELETE_ALBUM) }
         }
     }
 }

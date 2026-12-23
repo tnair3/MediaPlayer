@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-private const val UNDO_MILLIS = 5_000L
+internal const val UNDO_MILLIS = 5_000L
 
 // A queued song with its real position in the player's queue
 private data class QueuedSong(val queueIndex: Int, val entryId: String, val song: Song)
@@ -430,7 +430,7 @@ private fun QueueRow(
 }
 
 @Composable
-private fun DragHandle(
+internal fun DragHandle(
     title: String,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
@@ -468,7 +468,7 @@ private fun DragHandle(
 
 /** Swipe a row left past a short distance to remove it. A shorter swipe springs back. */
 @Composable
-private fun SwipeToRemove(
+internal fun SwipeToRemove(
     enabled: Boolean,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,

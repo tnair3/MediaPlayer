@@ -8,6 +8,20 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tejasnair.mediaplayer.data.model.AlbumSummary
+import com.tejasnair.mediaplayer.data.model.FullVinylRecord
+import com.tejasnair.mediaplayer.data.model.PinType
+import com.tejasnair.mediaplayer.data.model.Playlist
+import com.tejasnair.mediaplayer.data.model.PlaylistSummary
+import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.model.SongToPlaylist
+import com.tejasnair.mediaplayer.data.model.Vinyl
+import com.tejasnair.mediaplayer.data.model.VinylSide
+import com.tejasnair.mediaplayer.data.repository.PinRepository
+import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
+import com.tejasnair.mediaplayer.data.repository.SongRepository
+import com.tejasnair.mediaplayer.data.repository.VinylRepository
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,19 +30,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
-import com.tejasnair.mediaplayer.data.model.AlbumSummary
-import com.tejasnair.mediaplayer.data.model.Playlist
-import com.tejasnair.mediaplayer.data.model.PlaylistSummary
-import com.tejasnair.mediaplayer.data.model.Song
-import com.tejasnair.mediaplayer.data.model.Vinyl
-import com.tejasnair.mediaplayer.data.model.VinylSide
-import com.tejasnair.mediaplayer.data.model.FullVinylRecord
-import com.tejasnair.mediaplayer.data.model.PinType
-import com.tejasnair.mediaplayer.data.repository.PinRepository
-import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
-import com.tejasnair.mediaplayer.data.repository.SongRepository
-import com.tejasnair.mediaplayer.data.repository.VinylRepository
 
 internal fun sortAlbumSongs(songs: List<Song>): List<Song> =
     songs.sortedWith(compareBy({ it.discNumber }, { it.trackNumber }))
@@ -117,12 +118,20 @@ class LibraryViewModel(
         viewModelScope.launch { playlistRepository.updatePlaylistName(playlistId, newName) }
     }
 
-    fun updatePlaylistArt(playlistId: String, artUri: String?) {
-        viewModelScope.launch { playlistRepository.updatePlaylistArt(playlistId, artUri) }
+    fun setPlaylistCover(playlist: Playlist, cover: Uri?) {
+        viewModelScope.launch { playlistRepository.setCover(playlist, cover) }
     }
 
-    fun deletePlaylist(playlistId: String) {
-        viewModelScope.launch { playlistRepository.deletePlaylist(playlistId) }
+    fun setPlaylistSortByTitle(playlistId: String, sortByTitle: Boolean) {
+        viewModelScope.launch { playlistRepository.setSortByTitle(playlistId, sortByTitle) }
+    }
+
+    fun reorderPlaylist(playlistId: String, orderedSongIds: List<String>) {
+        viewModelScope.launch { playlistRepository.reorderPlaylist(playlistId, orderedSongIds) }
+    }
+
+    fun deletePlaylist(playlist: Playlist) {
+        viewModelScope.launch { playlistRepository.deletePlaylist(playlist) }
     }
 
     fun addSongToPlaylist(songId: String, playlistId: String) {
@@ -133,8 +142,13 @@ class LibraryViewModel(
         viewModelScope.launch { playlistRepository.addSongsToPlaylist(songIds, playlistId) }
     }
 
-    fun removeSongFromPlaylist(songId: String, playlistId: String) {
-        viewModelScope.launch { playlistRepository.removeSongFromPlaylist(songId, playlistId) }
+    /** Calls [onRemoved] with what was taken out, for [restoreSongToPlaylist]. */
+    fun removeSongFromPlaylist(songId: String, playlistId: String, onRemoved: (SongToPlaylist) -> Unit) {
+        viewModelScope.launch { playlistRepository.removeSongFromPlaylist(songId, playlistId)?.let(onRemoved) }
+    }
+
+    fun restoreSongToPlaylist(entry: SongToPlaylist) {
+        viewModelScope.launch { playlistRepository.restoreSong(entry) }
     }
 
     fun getSongsInPlaylist(playlistId: String): Flow<List<Song>> =
@@ -142,10 +156,6 @@ class LibraryViewModel(
 
     fun getPlaylistSongCount(playlistId: String): Flow<Int> =
         playlistRepository.getPlaylistSongCount(playlistId)
-
-    fun copyImageToInternalStorage(uri: android.net.Uri, playlistId: String): String? {
-        return playlistRepository.copyImageToInternalStorage(uri, playlistId)
-    }
 
     // --- VINYLS ---
 

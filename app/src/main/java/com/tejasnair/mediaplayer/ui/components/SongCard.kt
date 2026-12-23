@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -36,14 +37,18 @@ import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import com.tejasnair.mediaplayer.ui.theme.currentSongColours
 
-/** A song in a list. The current song's card rounds out into a pill and takes the song's colours. */
+/**
+ * A song in a list. The current song's card rounds out into a pill and takes the song's colours.
+ * Leave out [onClick] for a card that can't be tapped, and give [trailing] to replace the details on the right.
+ */
 @Composable
 fun SongCard(
     song: Song,
     isCurrent: Boolean,
     isPlaying: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
     // 0 is any other song and 1 is the current one
     val highlight by animateFloatAsState(if (isCurrent) 1f else 0f, label = "currentSong")
@@ -63,8 +68,9 @@ fun SongCard(
             .clip(shape)
             .background(blend(colours.surfaceContainer.copy(alpha = 0.86f), songColours.primaryContainer))
             .border(1.dp, blend(colours.outlineVariant, songColours.primary.copy(alpha = 0.5f)), shape)
-            .clickable(onClickLabel = "Show options", onClick = onClick)
-            .padding(start = 9.dp, end = 14.dp, top = 9.dp, bottom = 9.dp)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "Show options", onClick = onClick) else Modifier)
+            .padding(start = 9.dp, end = if (trailing == null) 14.dp else 2.dp)
+            .padding(vertical = if (trailing == null) 9.dp else 0.dp)
     ) {
         AsyncImage(
             model = song.songArtUri,
@@ -91,22 +97,26 @@ fun SongCard(
             )
         }
 
-        if (song.isFavourite) {
-            Icon(
-                painter = painterResource(R.drawable.song_favourite_true),
-                contentDescription = "Favourite",
-                tint = FavouritePink,
-                modifier = Modifier.size(16.dp)
+        if (trailing != null) {
+            trailing()
+        } else {
+            if (song.isFavourite) {
+                Icon(
+                    painter = painterResource(R.drawable.song_favourite_true),
+                    contentDescription = "Favourite",
+                    tint = FavouritePink,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            if (isCurrent) {
+                PlayingBars(isPlaying = isPlaying, colour = songColours.primary)
+            }
+            CardText(
+                text = formatTime(song.duration),
+                style = MaterialTheme.typography.bodySmall,
+                colour = detailColour
             )
         }
-        if (isCurrent) {
-            PlayingBars(isPlaying = isPlaying, colour = songColours.primary)
-        }
-        CardText(
-            text = formatTime(song.duration),
-            style = MaterialTheme.typography.bodySmall,
-            colour = detailColour
-        )
     }
 }
 

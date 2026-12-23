@@ -53,6 +53,9 @@ interface PlaylistDao {
         orderedSongIds.forEachIndexed { index, songId -> updateSongPosition(playlistId, songId, index) }
     }
 
+    @Query("SELECT * FROM songToPlaylist WHERE songId = :songId AND playlistId = :playlistId")
+    suspend fun getPlaylistEntry(songId: String, playlistId: String): SongToPlaylist?
+
     @Query("DELETE FROM songToPlaylist WHERE songId = :songId AND playlistId = :playlistId")
     suspend fun removeSongFromPlaylist(songId: String, playlistId: String)
 
