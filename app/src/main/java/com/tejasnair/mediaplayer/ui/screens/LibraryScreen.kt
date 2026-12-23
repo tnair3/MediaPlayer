@@ -1,72 +1,49 @@
 package com.tejasnair.mediaplayer.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.*
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
-import coil.compose.rememberAsyncImagePainter
-import com.tejasnair.mediaplayer.ui.components.StatusBarFade
-import com.tejasnair.mediaplayer.ui.components.headerScroll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import com.tejasnair.mediaplayer.R
-import com.tejasnair.mediaplayer.data.model.Playlist
+import com.tejasnair.mediaplayer.ui.components.ActionPill
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.FilterRow
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LibraryBar
 import com.tejasnair.mediaplayer.ui.components.LibrarySearchField
 import com.tejasnair.mediaplayer.ui.components.LibrarySort
-import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.NewPlaylistDialog
 import com.tejasnair.mediaplayer.ui.components.PageHeader
-import com.tejasnair.mediaplayer.ui.components.ShufflePill
 import com.tejasnair.mediaplayer.ui.components.SortOption
 import com.tejasnair.mediaplayer.ui.components.SortPill
+import com.tejasnair.mediaplayer.ui.components.StatusBarFade
 import com.tejasnair.mediaplayer.ui.components.countOf
+import com.tejasnair.mediaplayer.ui.components.headerScroll
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
-import java.io.File
-import java.util.UUID
 
 private val songSorts = listOf(SortOption.SongName, SortOption.SongAlbum, SortOption.SongArtist, SortOption.SongYear)
 private val albumSorts = listOf(SortOption.AlbumName, SortOption.AlbumArtist, SortOption.AlbumYear)
@@ -82,7 +59,7 @@ fun LibraryScreen(
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
     val albums by libraryViewModel.albums.collectAsState()
-    val playlists by libraryViewModel.allPlaylists.collectAsState()
+    val playlists by libraryViewModel.playlistSummaries.collectAsState()
     val vinyls by libraryViewModel.allVinyls.collectAsState()
     val isEmpty = songs.isEmpty() && playlists.isEmpty() && vinyls.isEmpty()
 
@@ -109,19 +86,6 @@ fun LibraryScreen(
 
     // The page being moved to, so the title does not flick through the tabs in between
     val currentPage = pagerState.targetPage
-
-    val playlistSongCounts by remember(playlists) {
-        if (playlists.isEmpty()) {
-            kotlinx.coroutines.flow.flowOf(emptyMap())
-        } else {
-            combine(
-                playlists.map { pl ->
-                    libraryViewModel.getPlaylistSongCount(pl.playlistId)
-                        .map { count -> pl.playlistId to count }
-                }
-            ) { pairs -> pairs.toMap() }
-        }
-    }.collectAsState(initial = emptyMap())
 
     val filteredSongs = remember(searchQuery, songs, songSort) {
         val filtered = if (searchQuery.isBlank()) songs
@@ -155,13 +119,12 @@ fun LibraryScreen(
         if (albumSort.ascending) sorted else sorted.reversed()
     }
 
-    val filteredPlaylists = remember(searchQuery, playlists, playlistSort, playlistSongCounts) {
+    val filteredPlaylists = remember(searchQuery, playlists, playlistSort) {
         val filtered = if (searchQuery.isBlank()) playlists
-        else playlists.filter { it.playlistName.contains(searchQuery, ignoreCase = true) }
+        else playlists.filter { it.playlist.playlistName.contains(searchQuery, ignoreCase = true) }
         val sorted = when (playlistSort.option) {
-            SortOption.PlaylistName -> filtered.sortedBy { it.playlistName.lowercase() }
-            SortOption.PlaylistSongCount -> filtered.sortedBy { playlistSongCounts[it.playlistId] ?: 0 }
-            else -> filtered.sortedBy { it.playlistName.lowercase() }
+            SortOption.PlaylistSongCount -> filtered.sortedBy { it.songCount }
+            else -> filtered.sortedBy { it.playlist.playlistName.lowercase() }
         }
         if (playlistSort.ascending) sorted else sorted.reversed()
     }
@@ -174,109 +137,13 @@ fun LibraryScreen(
         }
     }
 
-    // Create Playlist dialog
     if (showCreatePlaylistDialog) {
-        var newPlaylistName by remember { mutableStateOf("") }
-        var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-        val imagePickerLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.GetContent()
-        ) { uri: Uri? -> selectedImageUri = uri }
-
-        AlertDialog(
-            onDismissRequest = {
+        NewPlaylistDialog(
+            onCreate = { name, cover ->
+                libraryViewModel.createPlaylist(name, cover)
                 showCreatePlaylistDialog = false
-                newPlaylistName = ""
-                selectedImageUri = null
             },
-            title = {
-                Text(
-                    text = "New Playlist",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { imagePickerLauncher.launch("image/*") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (selectedImageUri != null) {
-                            Image(
-                                painter = rememberAsyncImagePainter(model = selectedImageUri),
-                                contentDescription = "Selected artwork",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.options_edit),
-                                    contentDescription = "Upload Art",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Add Cover",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = newPlaylistName,
-                        onValueChange = { newPlaylistName = it },
-                        label = { Text("Title (Required)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newPlaylistName.isNotBlank(),
-                    onClick = {
-                        val newId = UUID.randomUUID().toString()
-                        var savedArtPath: String? = null
-                        selectedImageUri?.let { uri ->
-                            savedArtPath = libraryViewModel.copyImageToInternalStorage(uri, newId)
-                        }
-                        val newPlaylist = Playlist(
-                            playlistId = newId,
-                            playlistName = newPlaylistName.trim(),
-                            playlistArtUri = savedArtPath
-                        )
-                        libraryViewModel.createPlaylistWithId(newPlaylist)
-                        showCreatePlaylistDialog = false
-                        newPlaylistName = ""
-                        selectedImageUri = null
-                    }
-                ) { Text("Create") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showCreatePlaylistDialog = false
-                    newPlaylistName = ""
-                    selectedImageUri = null
-                }) { Text("Cancel") }
-            },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = MaterialTheme.colorScheme.surface
+            onDismiss = { showCreatePlaylistDialog = false }
         )
     }
 
@@ -284,7 +151,7 @@ fun LibraryScreen(
         when (page) {
             0 -> if (filteredSongs.isEmpty()) 0 else songsState.headerScroll(headerHeightPx)
             1 -> if (filteredAlbums.isEmpty()) 0 else albumsState.headerScroll(headerHeightPx)
-            2 -> playlistsState.headerScroll(headerHeightPx)
+            2 -> if (filteredPlaylists.isEmpty()) 0 else playlistsState.headerScroll(headerHeightPx)
             else -> vinylsState.headerScroll(headerHeightPx)
         }
     }
@@ -341,178 +208,10 @@ fun LibraryScreen(
                                 }
                             }
                             2 -> {
-                                LazyColumn(
-                                    state = playlistsState,
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(
-                                        bottom = LocalDockPadding.current,
-                                        top = 0.dp,
-                                        start = 0.dp,
-                                        end = 0.dp
-                                    )
-                                ) {
-                                    item(key = "header") { Spacer(Modifier.height(headerHeight)) }
-                                    item(key = "create_playlist") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .clickable { showCreatePlaylistDialog = true }
-                                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(28.dp))
-                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-                                                    .padding(horizontal = 10.dp, vertical = 12.dp)
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(32.dp)
-                                                        .clip(RoundedCornerShape(8.dp)),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.add),
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(24.dp)
-                                                    )
-                                                }
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(
-                                                    text = "Create New Playlist",
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(Modifier.height(12.dp))
-                                    }
-
-                                    if (filteredPlaylists.isEmpty() && searchQuery.isNotBlank()) {
-                                        item {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth().padding(32.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    "No playlists match \"$searchQuery\"",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    } else if (filteredPlaylists.isEmpty()) {
-                                        item {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth().padding(32.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Spacer(Modifier.height(16.dp))
-                                                    Text("No Playlists", style = MaterialTheme.typography.titleMedium,
-                                                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                                                    Spacer(Modifier.height(4.dp))
-                                                    Text("Create a playlist to see it here",
-                                                         style = MaterialTheme.typography.bodySmall,
-                                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        items(filteredPlaylists, key = { it.playlistId }) { playlist ->
-                                            val songCount by libraryViewModel.getPlaylistSongCount(playlist.playlistId)
-                                                .collectAsState(initial = 0)
-
-                                            val artUri = playlist.playlistArtUri
-                                            val hasArt = artUri != null && File(artUri).exists()
-
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable {
-                                                        navController.navigate("playlist/${playlist.playlistId}")
-                                                    }
-                                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(64.dp)
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                ) {
-                                                    if (hasArt) {
-                                                        Box(modifier = Modifier.matchParentSize()) {
-                                                            Image(
-                                                                painter = rememberAsyncImagePainter(model = File(artUri)),
-                                                                contentDescription = null,
-                                                                modifier = Modifier
-                                                                    .fillMaxSize()
-                                                                    .blur(20.dp),
-                                                                contentScale = ContentScale.Crop
-                                                            )
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .fillMaxSize()
-                                                                    .background(Color.Black.copy(alpha = 0.4f))
-                                                            )
-                                                        }
-                                                    } else {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .matchParentSize()
-                                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                                                        )
-                                                    }
-
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                                                    ) {
-                                                        if (hasArt) {
-                                                            AsyncImage(
-                                                                model = File(artUri),
-                                                                contentDescription = null,
-                                                                modifier = Modifier
-                                                                    .size(48.dp)
-                                                                    .clip(RoundedCornerShape(8.dp)),
-                                                                contentScale = ContentScale.Crop
-                                                            )
-                                                            Spacer(Modifier.width(12.dp))
-                                                        }
-
-                                                        Column(
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .padding(vertical = 4.dp)
-                                                        ) {
-                                                            Text(
-                                                                playlist.playlistName,
-                                                                style = MaterialTheme.typography.bodyLarge,
-                                                                fontWeight = FontWeight.Medium,
-                                                                color = if (hasArt) Color.White else MaterialTheme.colorScheme.onSurface,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                            Text(
-                                                                text = if (songCount == 1) "1 song" else "$songCount songs",
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = if (hasArt) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                if (filteredPlaylists.isEmpty()) {
+                                    EmptyTab("playlists", searchQuery, headerHeight, hint = "Make one with New playlist")
+                                } else {
+                                    PlaylistsTab(filteredPlaylists, playlistsState, headerHeight, navController)
                                 }
                             }
                             3 -> VinylsTab(filteredVinyls, vinylsState, headerHeight, navController, libraryViewModel)
@@ -575,7 +274,9 @@ fun LibraryScreen(
                         when (currentPage) {
                             0 -> {
                                 if (filteredSongs.isNotEmpty()) {
-                                    ShufflePill(
+                                    ActionPill(
+                                        iconRes = R.drawable.song_shuffle,
+                                        label = "Shuffle",
                                         onClick = {
                                             val shuffled = filteredSongs.shuffled()
                                             playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.Library)
@@ -586,7 +287,14 @@ fun LibraryScreen(
                                 SortPill(songSort, songSorts, onSort = { songSort = it })
                             }
                             1 -> SortPill(albumSort, albumSorts, onSort = { albumSort = it })
-                            2 -> SortPill(playlistSort, playlistSorts, onSort = { playlistSort = it })
+                            2 -> {
+                                ActionPill(
+                                    iconRes = R.drawable.add,
+                                    label = "New playlist",
+                                    onClick = { showCreatePlaylistDialog = true }
+                                )
+                                SortPill(playlistSort, playlistSorts, onSort = { playlistSort = it })
+                            }
                         }
                     }
                 }
@@ -598,10 +306,15 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun EmptyTab(items: String, searchQuery: String, headerHeight: Dp) {
+private fun EmptyTab(
+    items: String,
+    searchQuery: String,
+    headerHeight: Dp,
+    hint: String = "Upload media to listen"
+) {
     Box(modifier = Modifier.padding(top = headerHeight)) {
         if (searchQuery.isBlank()) {
-            EmptyLibrary(R.drawable.disp_empty_library, "No ${items.replaceFirstChar { it.uppercase() }}", "Upload media to listen")
+            EmptyLibrary(R.drawable.disp_empty_library, "No ${items.replaceFirstChar { it.uppercase() }}", hint)
         } else {
             EmptyLibrary(R.drawable.disp_empty_library, "No Results", "No $items match \"$searchQuery\"")
         }

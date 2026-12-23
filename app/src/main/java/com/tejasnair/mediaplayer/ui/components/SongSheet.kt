@@ -1,10 +1,6 @@
 package com.tejasnair.mediaplayer.ui.components
 
-import android.net.Uri
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,10 +25,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.PinType
-import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
@@ -41,7 +35,6 @@ import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
-import java.util.UUID
 
 /**
  * Actions for one song. Play queues the whole of [playlist] from this song, and [source] says
@@ -65,7 +58,6 @@ fun SongSheet(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
-    var newPlaylistName by remember { mutableStateOf("") }
 
     if (showDeleteDialog) {
         DeleteConfirmationDialog(
@@ -177,106 +169,14 @@ fun SongSheet(
     }
 
     if (showNewPlaylistDialog) {
-        var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-        val imagePickerLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.GetContent()
-        ) { uri: Uri? -> selectedImageUri = uri }
-
-        AlertDialog(
-            onDismissRequest = {
+        NewPlaylistDialog(
+            createLabel = "Create & add",
+            onCreate = { name, cover ->
+                libraryViewModel.createPlaylist(name, cover, songIds = listOf(song.songId))
                 showNewPlaylistDialog = false
-                newPlaylistName = ""
-                selectedImageUri = null
+                onDismiss()
             },
-            title = {
-                Text(
-                    text = "New Playlist",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { imagePickerLauncher.launch("image/*") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (selectedImageUri != null) {
-                            Image(
-                                painter = rememberAsyncImagePainter(model = selectedImageUri),
-                                contentDescription = "Selected artwork",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.options_edit),
-                                    contentDescription = "Upload Art",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Add Cover",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = newPlaylistName,
-                        onValueChange = { newPlaylistName = it },
-                        label = { Text("Title (Required)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newPlaylistName.isNotBlank(),
-                    onClick = {
-                        val newId = UUID.randomUUID().toString()
-                        var savedArtPath: String? = null
-                        selectedImageUri?.let { uri ->
-                            savedArtPath = libraryViewModel.copyImageToInternalStorage(uri, newId)
-                        }
-                        val newPlaylist = Playlist(
-                            playlistId = newId,
-                            playlistName = newPlaylistName.trim(),
-                            playlistArtUri = savedArtPath
-                        )
-                        libraryViewModel.createPlaylistWithId(newPlaylist, songIds = listOf(song.songId))
-                        showNewPlaylistDialog = false
-                        newPlaylistName = ""
-                        selectedImageUri = null
-                        onDismiss()
-                    }
-                ) { Text("Create & Add") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showNewPlaylistDialog = false
-                    selectedImageUri = null
-                }) { Text("Cancel") }
-            },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = MaterialTheme.colorScheme.surface
+            onDismiss = { showNewPlaylistDialog = false }
         )
     }
 

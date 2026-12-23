@@ -1,5 +1,6 @@
 package com.tejasnair.mediaplayer.ui.viewmodel
 
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
@@ -14,8 +15,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
 import com.tejasnair.mediaplayer.data.model.Playlist
+import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.Vinyl
 import com.tejasnair.mediaplayer.data.model.VinylSide
@@ -49,6 +53,9 @@ class LibraryViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allPlaylists: StateFlow<List<Playlist>> = playlistRepository.allPlaylists
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val playlistSummaries: StateFlow<List<PlaylistSummary>> = playlistRepository.summaries
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allVinyls: StateFlow<List<FullVinylRecord>> = vinylRepository.allVinyls
@@ -94,8 +101,16 @@ class LibraryViewModel(
 
     // --- PLAYLISTS ---
 
-    fun createPlaylist(name: String) {
-        viewModelScope.launch { playlistRepository.createPlaylist(Playlist(playlistName = name, playlistArtUri = null)) }
+    /** Creates a playlist from a name and, if they chose one, a [cover] picture to copy into the app. */
+    fun createPlaylist(name: String, cover: Uri? = null, songIds: List<String> = emptyList()) {
+        viewModelScope.launch {
+            val id = UUID.randomUUID().toString()
+            val coverPath = cover?.let {
+                withContext(Dispatchers.IO) { playlistRepository.copyImageToInternalStorage(it, id) }
+            }
+            playlistRepository.createPlaylist(Playlist(id, name, coverPath))
+            playlistRepository.addSongsToPlaylist(songIds, id)
+        }
     }
 
     /** Saves the playlist first, then its songs, so the songs always have a playlist to go in. */

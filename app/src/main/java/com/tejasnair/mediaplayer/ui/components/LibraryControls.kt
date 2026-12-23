@@ -72,17 +72,18 @@ fun LibraryBar(
     }
 }
 
+/** The main button for a tab, such as Shuffle. */
 @Composable
-fun ShufflePill(onClick: () -> Unit) {
+fun ActionPill(iconRes: Int, label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         shape = CircleShape,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 16.dp),
         modifier = Modifier.heightIn(min = 44.dp)
     ) {
-        Icon(painterResource(R.drawable.song_shuffle), null, Modifier.size(18.dp))
+        Icon(painterResource(iconRes), null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Shuffle")
+        Text(label)
     }
 }
 
@@ -94,7 +95,6 @@ fun SortPill(
     onSort: (LibrarySort) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val label = sort.option.label.lowercase()
     val direction = if (sort.ascending) "Ascending" else "Descending"
     val directionIcon = if (sort.ascending) R.drawable.sort_modeasc else R.drawable.sort_modedesc
 
@@ -110,11 +110,11 @@ fun SortPill(
             contentPadding = PaddingValues(horizontal = 14.dp),
             modifier = Modifier
                 .heightIn(min = 44.dp)
-                .semantics { contentDescription = "Sort by $label, $direction" }
+                .semantics { contentDescription = "Sort by ${sort.option.label}, $direction" }
         ) {
             Icon(painterResource(directionIcon), null, Modifier.size(17.dp))
             Spacer(Modifier.width(8.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(sort.option.shortLabel, style = MaterialTheme.typography.labelMedium)
         }
 
         DropdownMenu(

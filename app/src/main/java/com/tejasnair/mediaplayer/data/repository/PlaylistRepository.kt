@@ -5,10 +5,15 @@ import android.net.Uri
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import com.tejasnair.mediaplayer.data.local.dao.PlaylistDao
 import com.tejasnair.mediaplayer.data.model.Playlist
+import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.model.summarisePlaylists
 
 class PlaylistRepository(
     private val playlistDao: PlaylistDao,
@@ -16,6 +21,10 @@ class PlaylistRepository(
 ) {
 
     val allPlaylists: Flow<List<Playlist>> = playlistDao.getAllPlaylists()
+
+    val summaries: Flow<List<PlaylistSummary>> =
+        combine(allPlaylists, playlistDao.getAllPlaylistSongInfo(), ::summarisePlaylists)
+            .flowOn(Dispatchers.Default)
 
     suspend fun createPlaylist(playlist: Playlist) = playlistDao.insertPlaylist(playlist)
 
