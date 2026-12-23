@@ -51,6 +51,7 @@ import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -708,12 +709,12 @@ fun AlbumScreen(
 
                         StyledDropdownItem(icon = R.drawable.song_play, label = "Play Album") {
                             showOptionsMenu = false
-                            playbackViewModel.playSong(selectedSong = albumSongs.first(), playlist = albumSongs)
+                            playbackViewModel.playSong(selectedSong = albumSongs.first(), playlist = albumSongs, source = QueueSource.album(albumName, albumArtist))
                         }
                         StyledDropdownItem(icon = R.drawable.song_shuffle, label = "Shuffle Album") {
                             showOptionsMenu = false
                             val shuffled = albumSongs.shuffled()
-                            playbackViewModel.playSong(selectedSong = shuffled.first(), playlist = shuffled)
+                            playbackViewModel.playSong(selectedSong = shuffled.first(), playlist = shuffled, source = QueueSource.album(albumName, albumArtist))
                         }
                         StyledDropdownItem(icon = R.drawable.song_options_addtoqueue, label = "Add to Queue") {
                             showOptionsMenu = false
@@ -767,7 +768,8 @@ fun AlbumScreen(
                     onClick = {
                         if (albumSongs.isNotEmpty()) playbackViewModel.playSong(
                             selectedSong = albumSongs.first(),
-                            playlist = albumSongs
+                            playlist = albumSongs,
+                            source = QueueSource.album(albumName, albumArtist)
                         )
                         onOpenPlayer()
                     },
@@ -788,7 +790,8 @@ fun AlbumScreen(
                             val shuffled = albumSongs.shuffled()
                             playbackViewModel.playSong(
                                 selectedSong = shuffled.first(),
-                                playlist = shuffled
+                                playlist = shuffled,
+                                source = QueueSource.album(albumName, albumArtist)
                             )
                         }
                         onOpenPlayer()
@@ -809,6 +812,7 @@ fun AlbumScreen(
                 SongSheet(
                     song = song,
                     playlist = albumSongs,
+                    source = QueueSource.album(albumName, albumArtist),
                     playbackViewModel = playbackViewModel,
                     libraryViewModel = libraryViewModel,
                     onDelete = { libraryViewModel.deleteSong(it) },

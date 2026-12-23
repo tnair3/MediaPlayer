@@ -34,9 +34,11 @@ import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.SongRow
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
+import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import java.io.File
 
 @Composable
@@ -281,7 +283,7 @@ fun PlaylistScreen(
                                     StyledDropdownItem(R.drawable.song_play, "Play Playlist") {
                                         showOptionsMenu = false
                                         if (playlistSongs.isNotEmpty()) {
-                                            playbackViewModel.playSong(playlistSongs.first(), playlistSongs)
+                                            playbackViewModel.playSong(playlistSongs.first(), playlistSongs, source = QueueSource.playlist(playlistId))
                                             onOpenPlayer()
                                         }
                                     }
@@ -289,7 +291,7 @@ fun PlaylistScreen(
                                         showOptionsMenu = false
                                         if (playlistSongs.isNotEmpty()) {
                                             val shuffled = playlistSongs.shuffled()
-                                            playbackViewModel.playSong(shuffled.first(), shuffled)
+                                            playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.playlist(playlistId))
                                             onOpenPlayer()
                                         }
                                     }
@@ -422,7 +424,7 @@ fun PlaylistScreen(
                     ) {
                         Button(
                             onClick = {
-                                playbackViewModel.playSong(playlistSongs.first(), playlistSongs)
+                                playbackViewModel.playSong(playlistSongs.first(), playlistSongs, source = QueueSource.playlist(playlistId))
                                 onOpenPlayer()
                             },
                             modifier = Modifier.weight(1f),
@@ -435,7 +437,7 @@ fun PlaylistScreen(
                         OutlinedButton(
                             onClick = {
                                 val shuffled = playlistSongs.shuffled()
-                                playbackViewModel.playSong(shuffled.first(), shuffled)
+                                playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.playlist(playlistId))
                                 onOpenPlayer()
                             },
                             modifier = Modifier.weight(1f),
@@ -540,11 +542,13 @@ fun PlaylistScreen(
             SongSheet(
                 song = song,
                 playlist = playlistSongs,
+                source = QueueSource.playlist(playlistId),
                 playbackViewModel = playbackViewModel,
                 libraryViewModel = libraryViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSongId = null },
-                onOpenPlayer = onOpenPlayer
+                onOpenPlayer = onOpenPlayer,
+                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
             )
         }
     }

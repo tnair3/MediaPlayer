@@ -41,9 +41,11 @@ import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.VinylDetailsView
 import com.tejasnair.mediaplayer.ui.components.VinylSongsView
 import com.tejasnair.mediaplayer.ui.components.drawScrollbar
+import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -518,7 +520,8 @@ fun VinylDetailsScreen(
                                     if (songsForSide.isNotEmpty()) {
                                         playbackViewModel.playSong(
                                             selectedSong = songsForSide.first(),
-                                            playlist = songsForSide
+                                            playlist = songsForSide,
+                                            source = QueueSource.vinyl(vinylId)
                                         )
                                     }
                                     showSelectSidePlayDialog = false
@@ -618,11 +621,13 @@ fun VinylDetailsScreen(
             SongSheet(
                 song = song,
                 playlist = orderedSongs,
+                source = QueueSource.vinyl(vinylId),
                 playbackViewModel = playbackViewModel,
                 libraryViewModel = libraryViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSongId = null },
-                onOpenPlayer = onOpenPlayer
+                onOpenPlayer = onOpenPlayer,
+                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
             )
         }
     }

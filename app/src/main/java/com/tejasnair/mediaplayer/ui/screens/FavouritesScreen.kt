@@ -34,9 +34,11 @@ import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.formatTime
+import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 
 @Composable
 fun FavouritesScreen(
@@ -159,7 +161,8 @@ fun FavouritesScreen(
                             onClick = {
                                 if (songs.isNotEmpty()) playbackViewModel.playSong(
                                     selectedSong = songs.first(),
-                                    playlist = songs
+                                    playlist = songs,
+                                    source = QueueSource.Favourites
                                 )
                                 onOpenPlayer()
                             },
@@ -196,7 +199,8 @@ fun FavouritesScreen(
                                     val shuffled = songs.shuffled()
                                     playbackViewModel.playSong(
                                         selectedSong = shuffled.first(),
-                                        playlist = shuffled
+                                        playlist = shuffled,
+                                        source = QueueSource.Favourites
                                     )
                                 }
                                 onOpenPlayer()
@@ -313,11 +317,13 @@ fun FavouritesScreen(
             SongSheet(
                 song = song,
                 playlist = songs,
+                source = QueueSource.Favourites,
                 libraryViewModel = libraryViewModel,
                 playbackViewModel = playbackViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSong = null },
-                onOpenPlayer = onOpenPlayer
+                onOpenPlayer = onOpenPlayer,
+                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
             )
         }
     }

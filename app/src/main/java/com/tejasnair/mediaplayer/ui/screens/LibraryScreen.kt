@@ -52,9 +52,11 @@ import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.SortOption
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.components.formatTime
+import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import java.io.File
 import java.util.UUID
@@ -320,7 +322,7 @@ fun LibraryScreen(
                         ) {
                             Button(
                                 onClick = {
-                                    playbackViewModel.playSong(songs.first(), songs)
+                                    playbackViewModel.playSong(songs.first(), songs, source = QueueSource.Library)
                                     onOpenPlayer()
                                 },
                                 modifier = Modifier.weight(1f),
@@ -334,7 +336,7 @@ fun LibraryScreen(
                             OutlinedButton(
                                 onClick = {
                                     val shuffled = songs.shuffled()
-                                    playbackViewModel.playSong(shuffled.first(), shuffled)
+                                    playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.Library)
                                     onOpenPlayer()
                                 },
                                 modifier = Modifier.weight(1f),
@@ -901,11 +903,13 @@ fun LibraryScreen(
             SongSheet(
                 song = song,
                 playlist = filteredSongs,
+                source = QueueSource.Library,
                 playbackViewModel = playbackViewModel,
                 libraryViewModel = libraryViewModel,
                 onDelete = { libraryViewModel.deleteSong(it) },
                 onDismiss = { selectedSongId = null },
-                onOpenPlayer = onOpenPlayer
+                onOpenPlayer = onOpenPlayer,
+                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
             )
         }
     }

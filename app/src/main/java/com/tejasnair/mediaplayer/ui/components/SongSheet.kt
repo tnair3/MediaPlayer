@@ -1,11 +1,11 @@
 package com.tejasnair.mediaplayer.ui.components
 
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,38 +16,49 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.data.model.PinType
 import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
+import com.tejasnair.mediaplayer.ui.theme.glowAndDots
 import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
+import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import java.util.UUID
 
+/**
+ * Actions for one song. Play queues the whole of [playlist] from this song, and [source] says
+ * where that list came from. Leave out [onGoToAlbum] on the album's own page.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongSheet(
     song: Song,
     playlist: List<Song>? = null,
+    source: QueueSource = QueueSource.Library,
     playbackViewModel: PlaybackViewModel,
     libraryViewModel: LibraryViewModel,
     onDelete: (Song) -> Unit,
     onDismiss: () -> Unit,
-    onOpenPlayer: () -> Unit
+    onOpenPlayer: () -> Unit,
+    onGoToAlbum: (() -> Unit)? = null
 ) {
     val playlists by libraryViewModel.allPlaylists.collectAsState()
 
@@ -269,201 +280,188 @@ fun SongSheet(
         )
     }
 
+    val isPinned by remember(song.songId) { libraryViewModel.isPinned(PinType.SONG, song.songId) }
+        .collectAsState(initial = false)
+
     SongTheme(seed = rememberArtworkSeed(song.songArtUri)) {
-        Dialog(
+        ModalBottomSheet(
             onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(360.dp)
-                    .widthIn(max = 460.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = {
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .padding(24.dp)
-                        .background(
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
-                            RoundedCornerShape(32.dp)
-                        )
-                        .blur(20.dp)
+                        .padding(top = 12.dp, bottom = 8.dp)
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outline)
                 )
+            }
+        ) {
+            Box {
+                SheetBackdrop(artUri = song.songArtUri, modifier = Modifier.matchParentSize())
 
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    elevation = CardDefaults.cardElevation(8.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(36.dp)
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
                         AsyncImage(
-                            model = song.songArtUri ?: -1,
+                            model = song.songArtUri,
                             contentDescription = null,
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .matchParentSize()
-                                .blur(24.dp),
-                            contentScale = ContentScale.Crop
+                                .size(104.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                         )
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.35f),
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.72f)
-                                        )
-                                    )
-                                )
-                        )
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .padding(top = 4.dp)
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f), RoundedCornerShape(28.dp))
-                                        .blur(20.dp)
-                                )
-                                AsyncImage(
-                                    model = song.songArtUri ?: -1,
-                                    contentDescription = "Album Art",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(24.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-
-                            Spacer(Modifier.height(16.dp))
-
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                song.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.basicMarquee(),
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                song.artists.ifEmpty { "Unknown Artist" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
+                                text = song.title,
+                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp, lineHeight = 28.sp),
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-
-                            Spacer(Modifier.height(20.dp))
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    IconButton(
-                                        onClick = { showDeleteDialog = true },
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Icon(
-                                            painterResource(R.drawable.options_delete),
-                                            contentDescription = "Delete",
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.size(72.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(72.dp)
-                                            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f), CircleShape)
-                                            .blur(8.dp)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(60.dp)
-                                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                            .clip(CircleShape), contentAlignment = Alignment.Center
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                playbackViewModel.playSong(song, playlist)
-                                                onDismiss()
-                                                onOpenPlayer()
-                                            },
-                                            modifier = Modifier.fillMaxSize()
-                                        ) {
-                                            Icon(
-                                                painterResource(R.drawable.song_play),
-                                                "Play",
-                                                tint = MaterialTheme.colorScheme.onPrimary,
-                                                modifier = Modifier.size(28.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    IconButton(
-                                        onClick = { libraryViewModel.toggleFavourite(song.songId) },
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Icon(
-                                            painterResource(id = if (song.isFavourite) R.drawable.song_favourite_true else R.drawable.song_favourite),
-                                            contentDescription = "Favourite",
-                                            tint = if (song.isFavourite) FavouritePink else MaterialTheme.colorScheme.onBackground,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.height(16.dp))
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
+                            Text(
+                                text = song.artists.ifEmpty { "Unknown artist" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 5.dp)
                             )
-                            Spacer(Modifier.height(4.dp))
-
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                OptionItem(R.drawable.song_options_playnext, "Play next") { playbackViewModel.addToNext(song); onDismiss() }
-                                OptionItem(R.drawable.song_options_addtoqueue, "Add to queue") { playbackViewModel.addToQueue(song); onDismiss() }
-                                OptionItem(R.drawable.song_options_playlist, "Save to playlist") { showPlaylistPicker = true }
-                            }
+                            Text(
+                                text = "${song.album} · ${formatTime(song.duration)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
                         }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .padding(top = 20.dp)
+                            .fillMaxWidth()
+                            .height(60.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .clickable(role = Role.Button) {
+                                    playbackViewModel.playSong(song, playlist, source)
+                                    onDismiss()
+                                    onOpenPlayer()
+                                }
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.song_play),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Play",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+
+                        IconTile(
+                            iconRes = if (song.isFavourite) R.drawable.song_favourite_true else R.drawable.song_favourite,
+                            contentDescription = if (song.isFavourite) "Remove from favourites" else "Add to favourites",
+                            tint = if (song.isFavourite) FavouritePink else MaterialTheme.colorScheme.onSurface,
+                            onClick = { libraryViewModel.toggleFavourite(song.songId) }
+                        )
+                        IconTile(
+                            iconRes = R.drawable.pin,
+                            contentDescription = if (isPinned) "Unpin from home" else "Pin to home",
+                            tint = if (isPinned) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            background = if (isPinned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onClick = { libraryViewModel.togglePin(PinType.SONG, song.songId) }
+                        )
+                    }
+
+                    val big = 24.dp
+                    val small = 8.dp
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        ActionTile(
+                            iconRes = R.drawable.song_options_playnext,
+                            label = "Play next",
+                            shape = RoundedCornerShape(topStart = big, topEnd = small, bottomEnd = small, bottomStart = small),
+                            onClick = { playbackViewModel.addToNext(song); onDismiss() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ActionTile(
+                            iconRes = R.drawable.song_options_addtoqueue,
+                            label = "Add to queue",
+                            shape = RoundedCornerShape(topStart = small, topEnd = big, bottomEnd = small, bottomStart = small),
+                            onClick = { playbackViewModel.addToQueue(song); onDismiss() },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 6.dp)
+                    ) {
+                        ActionTile(
+                            iconRes = R.drawable.song_options_playlist,
+                            label = "Add to playlist",
+                            shape = RoundedCornerShape(
+                                topStart = small,
+                                topEnd = small,
+                                bottomEnd = if (onGoToAlbum == null) big else small,
+                                bottomStart = big
+                            ),
+                            onClick = { showPlaylistPicker = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (onGoToAlbum != null) {
+                            ActionTile(
+                                iconRes = R.drawable.album,
+                                label = "Go to album",
+                                shape = RoundedCornerShape(topStart = small, topEnd = small, bottomEnd = big, bottomStart = small),
+                                onClick = { onDismiss(); onGoToAlbum() },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 54.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(role = Role.Button) { showDeleteDialog = true }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.options_delete),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Text(
+                            text = "Delete from library",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
@@ -471,33 +469,85 @@ fun SongSheet(
     }
 }
 
+/** A blurred copy of the cover in the top corner, with the theme's dots. Blur needs Android 12. */
 @Composable
-fun OptionItem(iconRes: Int, label: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start
-        ) {
-            Box(
+private fun SheetBackdrop(artUri: String?, modifier: Modifier = Modifier) {
+    Box(modifier = modifier) {
+        if (artUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AsyncImage(
+                model = artUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(32.dp)
-                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
+                    .offset(x = (-40).dp, y = (-90).dp)
+                    .size(width = 300.dp, height = 260.dp)
+                    // The fade goes inside the blur: outside, it would cut the blur off at the image's edges
+                    .blur(56.dp, BlurredEdgeTreatment.Unbounded)
+                    .alpha(0.4f)
+            )
         }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .glowAndDots(colour = MaterialTheme.colorScheme.primary, showGlow = false)
+        )
+    }
+}
+
+@Composable
+private fun IconTile(
+    iconRes: Int,
+    contentDescription: String,
+    tint: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    background: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHigh
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .width(72.dp)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(22.dp))
+            .background(background)
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun ActionTile(
+    iconRes: Int,
+    label: String,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .heightIn(min = 84.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 12.dp)
+        )
     }
 }

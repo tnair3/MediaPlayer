@@ -20,8 +20,11 @@ import androidx.media3.common.Timeline
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.tejasnair.mediaplayer.data.local.database.MusicDatabase
 import com.tejasnair.mediaplayer.data.local.files.PlaybackService
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.repository.PlaybackSessionRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -43,7 +46,8 @@ private class DismissedQueue(
     val wasPlaying: Boolean,
     val repeatMode: Int,
     val isShuffleOn: Boolean,
-    val originalOrder: List<String>
+    val originalOrder: List<String>,
+    val source: QueueSource
 )
 
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
@@ -96,6 +100,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     // True while several moves are being applied, so the queue is only re-read once at the end
     private var isReordering = false
 
+    // Where the current queue came from, saved with it for continue listening
+    private var queueSource = QueueSource.Library
+
+    private val sessions = PlaybackSessionRepository(
+        MusicDatabase.getDatabase(application).playbackSessionDao()
+    )
+
     // Init
 
     private var timerJob: Job? = null
@@ -120,10 +131,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 currentPosition = 0L
                 currentSongId = mediaItem?.mediaId
                 updateQueue()
+                saveSession()
             }
 
             override fun onIsPlayingChanged(isPlayingNow: Boolean) {
                 isPlaying = isPlayingNow
+                if (!isPlayingNow) saveSession()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -161,13 +174,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     // Core Playback Controls
 
-    fun playSong(selectedSong: Song, playlist: List<Song>? = null) {
+    /** Plays [playlist] from [selectedSong]. [source] says where the songs came from. */
+    fun playSong(selectedSong: Song, playlist: List<Song>? = null, source: QueueSource = QueueSource.Library) {
         // Always reset shuffle when starting a new queue
         isShuffleOn = false
         originalOrder = emptyList()
         browser?.shuffleModeEnabled = false
         dismissedQueue = null
         removedSong = null
+        queueSource = source
 
         currentSongId = selectedSong.songId
 
@@ -224,7 +239,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 wasPlaying = player.isPlaying,
                 repeatMode = repeatMode,
                 isShuffleOn = isShuffleOn,
-                originalOrder = originalOrder
+                originalOrder = originalOrder,
+                source = queueSource
             )
         }
 
@@ -255,7 +271,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         repeatMode = dismissed.repeatMode
         isShuffleOn = dismissed.isShuffleOn
         originalOrder = dismissed.originalOrder
+        queueSource = dismissed.source
         updateQueue()
+        saveSession()
     }
 
     fun forgetDismissedQueue() {
@@ -378,6 +396,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private fun prepareIfQueueEmpty(player: MediaBrowser) {
         if (player.mediaItemCount > 0) return
         dismissedQueue = null
+        queueSource = QueueSource.Library
         repeatMode = Player.REPEAT_MODE_OFF
         player.repeatMode = repeatMode
         player.prepare()
@@ -412,6 +431,19 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             )
         }
         currentQueueIndex = if (currentQueue.isEmpty()) -1 else player.currentMediaItemIndex
+    }
+
+    /** Saves the queue and position, for continue listening. Called on pause and song change. */
+    private fun saveSession() {
+        val player = browser ?: return
+        val session = sessionFor(
+            source = queueSource,
+            queueSongIds = currentQueue.map { it.songId },
+            index = currentQueueIndex,
+            positionMs = player.currentPosition,
+            now = System.currentTimeMillis()
+        ) ?: return
+        viewModelScope.launch(Dispatchers.IO) { sessions.saveSession(session) }
     }
 
     private fun startProgressUpdater() {

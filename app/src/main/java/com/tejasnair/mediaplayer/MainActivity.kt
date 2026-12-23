@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import com.tejasnair.mediaplayer.data.local.database.MusicDatabase
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
         val songRepository = SongRepository(database.songDao(), applicationContext)
         val playlistRepository = PlaylistRepository(database.playlistDao(), applicationContext)
         val vinylRepository = VinylRepository(database.vinylDao(), applicationContext)
+        val pinRepository = PinRepository(database.pinDao())
 
         setContent {
             val settingsViewModel: SettingsViewModel = viewModel()
@@ -102,6 +104,7 @@ class MainActivity : ComponentActivity() {
                     songRepository = songRepository,
                     playlistRepository = playlistRepository,
                     vinylRepository = vinylRepository,
+                    pinRepository = pinRepository,
                     application = application
                 )
             )
