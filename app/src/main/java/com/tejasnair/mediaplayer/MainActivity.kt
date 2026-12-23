@@ -246,6 +246,7 @@ class MainActivity : ComponentActivity() {
                             onDismissQueue = playbackViewModel::dismissQueue,
                             showUndo = canUndo,
                             onUndo = playbackViewModel::undoDismiss,
+                            onCloseUndo = playbackViewModel::forgetDismissedQueue,
                             playbackViewModel = playbackViewModel
                         )
                     }

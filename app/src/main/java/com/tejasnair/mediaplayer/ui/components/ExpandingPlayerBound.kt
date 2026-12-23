@@ -57,7 +57,7 @@ fun ExpandingPlayerBound(
                 modifier = Modifier
                     .fillMaxSize()
                     .offset { IntOffset(0, ((1f - state.expansion) * state.travelPx).roundToInt()) }
-                    .playerDrag(state, onDismiss = {})
+                    .playerDrag(state)
                     .graphicsLayer {
                         val corner = (32.dp * (1f - state.expansion)).coerceAtLeast(0.dp)
                         shape = RoundedCornerShape(topStart = corner, topEnd = corner)

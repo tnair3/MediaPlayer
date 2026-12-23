@@ -1,5 +1,6 @@
 package com.tejasnair.mediaplayer.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -27,14 +28,12 @@ enum class PlayerPosition(internal val value: Float) {
 }
 
 private const val FLING_DP_PER_SECOND = 450f
-private const val DISMISS_AT = 0.42f
 private const val OPEN_AT = -0.5f
 
 /**
- * Moves [value] by a drag, where negative pixels go up. Opening covers [travelPx] and dismissing
- * covers [miniHeightPx]. An open player stops short of the mini player, so closing it can never
- * carry on into clearing the queue. A drag also stops just short of dismissed, because the part
- * being dragged is removed there and the release would be missed.
+ * Moves [value] by a drag, where negative pixels go up and opening covers [travelPx]. Dragging
+ * only opens and closes the player: the mini player is cleared by swiping it sideways instead.
+ * An open player stops just short of the mini player, so a drag that closes it ends there.
  */
 internal fun dragPlayer(
     value: Float,
@@ -45,19 +44,56 @@ internal fun dragPlayer(
 ): Float {
     val px = (if (value < 0f) value * travelPx else value * miniHeightPx) + deltaPx
     val moved = if (px < 0f) px / travelPx else px / miniHeightPx
-    return moved.coerceIn(PlayerPosition.OPEN.value, if (startedOpen) -0.001f else 0.99f)
+    return moved.coerceIn(PlayerPosition.OPEN.value, if (startedOpen) -0.001f else PlayerPosition.MINI.value)
 }
 
 /** Where the player goes when it is let go at [value]. */
 internal fun settlePlayer(value: Float, velocityDpPerSecond: Float): PlayerPosition = when {
-    velocityDpPerSecond < -FLING_DP_PER_SECOND ->
-        if (value > 0f) PlayerPosition.MINI else PlayerPosition.OPEN
-    velocityDpPerSecond > FLING_DP_PER_SECOND ->
-        if (value > 0f) PlayerPosition.DISMISSED else PlayerPosition.MINI
-    value >= DISMISS_AT -> PlayerPosition.DISMISSED
+    velocityDpPerSecond < -FLING_DP_PER_SECOND -> PlayerPosition.OPEN
+    velocityDpPerSecond > FLING_DP_PER_SECOND -> PlayerPosition.MINI
     value <= OPEN_AT -> PlayerPosition.OPEN
     else -> PlayerPosition.MINI
 }
+
+private const val SWIPE_AWAY_AT = 0.4f
+private const val SWIPE_FLING_DP_PER_SECOND = 900f
+
+/** Whether a sideways swipe that ends here clears the queue, rather than springing back. */
+internal fun shouldSwipeAway(offsetPx: Float, widthPx: Float, velocityDpPerSecond: Float): Boolean =
+    offsetPx > widthPx * SWIPE_AWAY_AT || velocityDpPerSecond > SWIPE_FLING_DP_PER_SECOND
+
+// The cards part here, becoming two pills
+private const val PINCH_SPLIT = 0.1f
+// While they pinch, the player half only follows the finger this much, so the split happens in place
+private const val PINCH_LAG = 0.35f
+
+/**
+ * The seam-side corners of both cards while the player half is swiped [progress] of the way across,
+ * as a horizontal and a vertical radius in pixels. The sides curve in at the seam, quicker in height
+ * than in width so it reads as a pinch, and reach ordinary [finalPx] corners just as the cards part.
+ */
+internal fun pinchCorner(progress: Float, finalPx: Float): Pair<Float, Float> {
+    val ease = FastOutSlowInEasing
+    val p = (progress / PINCH_SPLIT).coerceIn(0f, 1f)
+    return finalPx * ease.transform(p) to finalPx * ease.transform((p * 2f).coerceAtMost(1f))
+}
+
+/**
+ * How far across the bar the player half has moved, from 0 to 1, when the finger has swiped
+ * [progress] of the way. It holds back while the cards pinch, then catches up with the finger.
+ */
+internal fun pinchTravel(progress: Float): Float {
+    val p = progress.coerceAtLeast(0f)
+    val atSplit = PINCH_LAG * PINCH_SPLIT
+    return if (p <= PINCH_SPLIT) PINCH_LAG * p else atSplit + (p - PINCH_SPLIT) * (1f - atSplit) / (1f - PINCH_SPLIT)
+}
+
+/** Whether the two cards are still joined at the seam. */
+internal fun stillJoined(progress: Float): Boolean = progress < PINCH_SPLIT
+
+/** How faded the player half is: it only starts to fade once it has parted from the tabs. */
+internal fun partedFade(progress: Float): Float =
+    ((progress - PINCH_SPLIT) / (1f - PINCH_SPLIT)).coerceIn(0f, 1f)
 
 /** Shared by the mini player and the full player, so one drag can carry on from one to the other. */
 @Stable
@@ -103,10 +139,8 @@ class PlayerSheetState(initial: PlayerPosition) {
         mutex.mutate { startedOpen = target == PlayerPosition.OPEN }
     }
 
-    internal suspend fun endDrag(velocityPx: Float, onDismiss: () -> Unit) {
-        val position = settlePlayer(value, velocityPx / density)
-        if (position == PlayerPosition.DISMISSED) onDismiss()
-        moveTo(position)
+    internal suspend fun endDrag(velocityPx: Float) {
+        moveTo(settlePlayer(value, velocityPx / density))
     }
 
     /** Pulls an open player down slightly while a back gesture is held. */
@@ -130,9 +164,9 @@ fun rememberPlayerSheetState(): PlayerSheetState {
     return state
 }
 
-internal fun Modifier.playerDrag(state: PlayerSheetState, onDismiss: () -> Unit): Modifier = draggable(
+internal fun Modifier.playerDrag(state: PlayerSheetState): Modifier = draggable(
     state = state.draggableState,
     orientation = Orientation.Vertical,
     onDragStarted = { state.startDrag() },
-    onDragStopped = { velocity -> state.endDrag(velocity, onDismiss) }
+    onDragStopped = { velocity -> state.endDrag(velocity) }
 )
