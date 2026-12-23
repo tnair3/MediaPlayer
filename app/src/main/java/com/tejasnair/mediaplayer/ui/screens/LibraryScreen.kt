@@ -1,11 +1,9 @@
 package com.tejasnair.mediaplayer.ui.screens
 
-import android.annotation.SuppressLint
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +27,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.*
 import androidx.compose.ui.draw.drawWithContent
@@ -46,11 +43,15 @@ import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.FilterRow
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
+import com.tejasnair.mediaplayer.ui.components.LibraryBar
+import com.tejasnair.mediaplayer.ui.components.LibrarySearchField
+import com.tejasnair.mediaplayer.ui.components.LibrarySort
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.PageHeader
+import com.tejasnair.mediaplayer.ui.components.ShufflePill
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.SortOption
-import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
+import com.tejasnair.mediaplayer.ui.components.SortPill
 import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
@@ -61,9 +62,10 @@ import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import java.io.File
 import java.util.UUID
 
-enum class SortDirection { ASC, DESC }
+private val songSorts = listOf(SortOption.SongName, SortOption.SongAlbum, SortOption.SongArtist, SortOption.SongYear)
+private val albumSorts = listOf(SortOption.AlbumName, SortOption.AlbumArtist, SortOption.AlbumYear)
+private val playlistSorts = listOf(SortOption.PlaylistName, SortOption.PlaylistSongCount)
 
-@SuppressLint("UnrememberedMutableState")
 @Composable
 fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
@@ -74,6 +76,7 @@ fun LibraryScreen(
     val songs by libraryViewModel.allSongs.collectAsState()
     val albums by libraryViewModel.albums.collectAsState()
     val playlists by libraryViewModel.allPlaylists.collectAsState()
+    val isEmpty = songs.isEmpty() && playlists.isEmpty()
 
     val options = listOf("Songs", "Albums", "Playlists")
     val focusManager = LocalFocusManager.current
@@ -85,18 +88,14 @@ fun LibraryScreen(
 
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var showSortMenu by remember { mutableStateOf(false) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
-    var newPlaylistName by remember { mutableStateOf("") }
 
-    var songSortOption by remember { mutableStateOf<SortOption>(SortOption.SongName) }
-    var songSortDirection by remember { mutableStateOf(SortDirection.ASC) }
-    var albumSortOption by remember { mutableStateOf<SortOption>(SortOption.AlbumName) }
-    var albumSortDirection by remember { mutableStateOf(SortDirection.ASC) }
-    var playlistSortOption by remember { mutableStateOf<SortOption>(SortOption.PlaylistName) }
-    var playlistSortDirection by remember { mutableStateOf(SortDirection.ASC) }
+    var songSort by remember { mutableStateOf(LibrarySort(SortOption.SongName)) }
+    var albumSort by remember { mutableStateOf(LibrarySort(SortOption.AlbumName)) }
+    var playlistSort by remember { mutableStateOf(LibrarySort(SortOption.PlaylistName)) }
 
-    val currentPage = pagerState.currentPage
+    // The page being moved to, so the title does not flick through the tabs in between
+    val currentPage = pagerState.targetPage
 
     val playlistSongCounts by remember(playlists) {
         if (playlists.isEmpty()) {
@@ -111,68 +110,50 @@ fun LibraryScreen(
         }
     }.collectAsState(initial = emptyMap())
 
-    val sortActive by derivedStateOf {
-        when (currentPage) {
-            0 -> songSortOption !is SortOption.SongName || songSortDirection != SortDirection.ASC
-            1 -> albumSortOption !is SortOption.AlbumName || albumSortDirection != SortDirection.ASC
-            2 -> playlistSortOption !is SortOption.PlaylistName || playlistSortDirection != SortDirection.ASC
-            else -> false
-        }
-    }
-
-    val currentSortDirection by derivedStateOf {
-        when (currentPage) {
-            0 -> songSortDirection
-            1 -> albumSortDirection
-            2 -> playlistSortDirection
-            else -> SortDirection.ASC
-        }
-    }
-
-    val filteredSongs = remember(searchQuery, songs, songSortOption, songSortDirection) {
+    val filteredSongs = remember(searchQuery, songs, songSort) {
         val filtered = if (searchQuery.isBlank()) songs
         else songs.filter { song ->
             song.title.contains(searchQuery, ignoreCase = true) ||
                     song.artists.contains(searchQuery, ignoreCase = true) ||
                     song.album.contains(searchQuery, ignoreCase = true)
         }
-        val sorted = when (songSortOption) {
+        val sorted = when (songSort.option) {
             SortOption.SongName   -> filtered.sortedBy { it.title.lowercase() }
             SortOption.SongAlbum  -> filtered.sortedBy { it.album.lowercase() }
             SortOption.SongArtist -> filtered.sortedBy { it.artists.lowercase() }
             SortOption.SongYear   -> filtered.sortedBy { it.year ?: "" }
             else -> filtered
         }
-        if (songSortDirection == SortDirection.DESC) sorted.reversed() else sorted
+        if (songSort.ascending) sorted else sorted.reversed()
     }
 
-    val filteredAlbums = remember(searchQuery, albums, albumSortOption, albumSortDirection) {
+    val filteredAlbums = remember(searchQuery, albums, albumSort) {
         val filtered = if (searchQuery.isBlank()) albums
         else albums.filter { album ->
             album.album.contains(searchQuery, ignoreCase = true) ||
                     album.albumArtists.contains(searchQuery, ignoreCase = true)
         }
-        val sorted = when (albumSortOption) {
+        val sorted = when (albumSort.option) {
             SortOption.AlbumName   -> filtered.sortedBy { it.album.lowercase() }
             SortOption.AlbumArtist -> filtered.sortedBy { it.albumArtists.lowercase() }
             SortOption.AlbumYear   -> filtered.sortedBy { it.year ?: "" }
             else -> filtered
         }
-        if (albumSortDirection == SortDirection.DESC) sorted.reversed() else sorted
+        if (albumSort.ascending) sorted else sorted.reversed()
     }
 
-    val filteredPlaylists = remember(searchQuery, playlists, playlistSortOption, playlistSortDirection, playlistSongCounts) {
+    val filteredPlaylists = remember(searchQuery, playlists, playlistSort, playlistSongCounts) {
         val filtered = if (searchQuery.isBlank()) playlists
         else playlists.filter { it.playlistName.contains(searchQuery, ignoreCase = true) }
-        val sorted = when (playlistSortOption) {
+        val sorted = when (playlistSort.option) {
             SortOption.PlaylistName -> filtered.sortedBy { it.playlistName.lowercase() }
             SortOption.PlaylistSongCount -> filtered.sortedBy { playlistSongCounts[it.playlistId] ?: 0 }
             else -> filtered.sortedBy { it.playlistName.lowercase() }
         }
-        if (playlistSortDirection == SortDirection.DESC) sorted.reversed() else sorted
+        if (playlistSort.ascending) sorted else sorted.reversed()
     }
 
-// Create Playlist dialog
+    // Create Playlist dialog
     if (showCreatePlaylistDialog) {
         var newPlaylistName by remember { mutableStateOf("") }
         var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
@@ -293,222 +274,71 @@ fun LibraryScreen(
                 PageHeader(
                     path = "~/library",
                     title = "your ${options[currentPage].lowercase()}",
-                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                     actions = {
                         HeaderButton(
                             iconRes = R.drawable.nav_vinyl,
                             contentDescription = "Vinyls",
                             onClick = { navController.navigate("vinyls") }
                         )
+                        if (!isEmpty) {
+                            HeaderButton(
+                                iconRes = if (showSearch) R.drawable.close else R.drawable.search,
+                                contentDescription = if (showSearch) "Close search" else "Search library",
+                                onClick = {
+                                    showSearch = !showSearch
+                                    searchQuery = ""
+                                }
+                            )
+                        }
                     }
                 )
 
-                if (songs.isNotEmpty()) {
+                if (!isEmpty) {
                     FilterRow(
                         options = options,
-                        selectedIndex = pagerState.currentPage,
+                        selectedIndex = currentPage,
                         onOptionSelected = { index ->
                             coroutineScope.launch { pagerState.animateScrollToPage(index) }
                         }
                     )
 
-                    Column {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Button(
-                                onClick = {
-                                    playbackViewModel.playSong(songs.first(), songs, source = QueueSource.Library)
-                                    onOpenPlayer()
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(painterResource(R.drawable.song_play), null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Play")
-                            }
+                    AnimatedVisibility(visible = showSearch) {
+                        LibrarySearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = "search your ${options[currentPage].lowercase()}",
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
+                        )
+                    }
 
-                            OutlinedButton(
-                                onClick = {
-                                    val shuffled = songs.shuffled()
-                                    playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.Library)
-                                    onOpenPlayer()
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(painterResource(R.drawable.song_shuffle), null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Shuffle")
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(0.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box {
-                                    IconButton(
-                                        onClick = { showSortMenu = true },
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.sort),
-                                            contentDescription = "Sort",
-                                            modifier = Modifier.size(20.dp),
-                                            tint = if (sortActive) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    DropdownMenu(
-                                        expanded = showSortMenu,
-                                        onDismissRequest = { showSortMenu = false },
-                                        offset = DpOffset(x = (-10).dp, y = (-4).dp),
-                                        shape = RoundedCornerShape(20.dp),
-                                        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp),
-                                        modifier = Modifier.width(210.dp)
-                                    ) {
-                                        val directionIcon = if (currentSortDirection == SortDirection.ASC)
-                                            R.drawable.sort_modeasc else R.drawable.sort_modedesc
-                                        val directionLabel = if (currentSortDirection == SortDirection.ASC)
-                                            "Ascending" else "Descending"
-
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = directionLabel,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(32.dp)
-                                                        .background(
-                                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                                            RoundedCornerShape(8.dp)
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(directionIcon),
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                            },
-                                            onClick = {
-                                                val newDir = if (currentSortDirection == SortDirection.ASC)
-                                                    SortDirection.DESC else SortDirection.ASC
-                                                when (currentPage) {
-                                                    0 -> songSortDirection = newDir
-                                                    1 -> albumSortDirection = newDir
-                                                    2 -> playlistSortDirection = newDir
-                                                }
-                                            },
-                                            modifier = Modifier.padding(horizontal = 4.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                                        )
-
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = 12.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-
-                                        when (currentPage) {
-                                            0 -> SortOptionGroup(
-                                                sortOptions = listOf(SortOption.SongName, SortOption.SongAlbum, SortOption.SongArtist, SortOption.SongYear),
-                                                currentOption = songSortOption,
-                                                onOptionSelected = { songSortOption = it; showSortMenu = false }
-                                            )
-                                            1 -> SortOptionGroup(
-                                                sortOptions = listOf(SortOption.AlbumName, SortOption.AlbumArtist, SortOption.AlbumYear),
-                                                currentOption = albumSortOption,
-                                                onOptionSelected = { albumSortOption = it; showSortMenu = false }
-                                            )
-                                            2 -> SortOptionGroup(
-                                                sortOptions = listOf(SortOption.PlaylistName, SortOption.PlaylistSongCount),
-                                                currentOption = playlistSortOption,
-                                                onOptionSelected = { playlistSortOption = it; showSortMenu = false }
-                                            )
-                                            else -> {}
-                                        }
-
-                                        Spacer(Modifier.height(4.dp))
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        showSearch = !showSearch
-                                        if (!showSearch) searchQuery = ""
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Crossfade(targetState = showSearch) { isOpen ->
-                                        Icon(
-                                            painter = painterResource(
-                                                if (isOpen) R.drawable.close else R.drawable.search
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = if (showSearch) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
+                    LibraryBar(
+                        count = when (currentPage) {
+                            0 -> countOf(filteredSongs.size, "song")
+                            1 -> countOf(filteredAlbums.size, "album")
+                            else -> countOf(filteredPlaylists.size, "playlist")
                         }
-
-                        AnimatedVisibility(visible = showSearch) {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text("Search") },
-                                singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                                ),
-                                leadingIcon = {
-                                    Icon(painterResource(R.drawable.search), null, Modifier.size(20.dp))
-                                },
-                                trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(painterResource(R.drawable.close), "Clear", Modifier.size(20.dp))
+                    ) {
+                        when (currentPage) {
+                            0 -> {
+                                if (filteredSongs.isNotEmpty()) {
+                                    ShufflePill(
+                                        onClick = {
+                                            val shuffled = filteredSongs.shuffled()
+                                            playbackViewModel.playSong(shuffled.first(), shuffled, source = QueueSource.Library)
+                                            onOpenPlayer()
                                         }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                                shape = MaterialTheme.shapes.large,
-                            )
+                                    )
+                                }
+                                SortPill(songSort, songSorts, onSort = { songSort = it })
+                            }
+                            1 -> SortPill(albumSort, albumSorts, onSort = { albumSort = it })
+                            2 -> SortPill(playlistSort, playlistSorts, onSort = { playlistSort = it })
                         }
                     }
                 }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                if (songs.isEmpty()) {
+                if (isEmpty) {
                     EmptyLibrary(R.drawable.disp_empty_library, "Library is Empty", "Upload media to listen")
                 } else {
                     HorizontalPager(
@@ -520,7 +350,7 @@ fun LibraryScreen(
                         when (pageIndex) {
                             0 -> {
                                 if (filteredSongs.isEmpty()) {
-                                    EmptyLibrary(R.drawable.disp_empty_library, "No Results", "No songs match \"$searchQuery\"")
+                                    EmptyTab("songs", searchQuery)
                                 } else {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
@@ -666,7 +496,7 @@ fun LibraryScreen(
                             }
                             1 -> {
                                 if (filteredAlbums.isEmpty()) {
-                                    EmptyLibrary(R.drawable.disp_empty_library, "No Results", "No albums match \"$searchQuery\"")
+                                    EmptyTab("albums", searchQuery)
                                 } else {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
@@ -915,20 +745,13 @@ fun LibraryScreen(
     }
 }
 
+private fun countOf(number: Int, noun: String) = if (number == 1) "1 $noun" else "$number ${noun}s"
+
 @Composable
-private fun SortOptionGroup(
-    sortOptions: List<SortOption>,
-    currentOption: SortOption,
-    onOptionSelected: (SortOption) -> Unit
-) {
-    sortOptions.forEach { option ->
-        val isSelected = option::class == currentOption::class
-        StyledDropdownItem(
-            icon = option.iconRes,
-            label = option.label,
-            tint = if (isSelected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            onClick = { onOptionSelected(option) }
-        )
+private fun EmptyTab(items: String, searchQuery: String) {
+    if (searchQuery.isBlank()) {
+        EmptyLibrary(R.drawable.disp_empty_library, "No ${items.replaceFirstChar { it.uppercase() }}", "Upload media to listen")
+    } else {
+        EmptyLibrary(R.drawable.disp_empty_library, "No Results", "No $items match \"$searchQuery\"")
     }
 }

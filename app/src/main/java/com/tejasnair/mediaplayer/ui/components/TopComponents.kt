@@ -34,7 +34,7 @@ fun FilterRow(
         options = options.map { it.lowercase() },
         selectedIndex = selectedIndex,
         onSelected = onOptionSelected,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
         selectedColour = MaterialTheme.colorScheme.onBackground,
         onSelectedColour = MaterialTheme.colorScheme.background,
         textStyle = MaterialTheme.typography.labelMedium,
