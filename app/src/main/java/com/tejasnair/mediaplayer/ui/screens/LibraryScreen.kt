@@ -48,6 +48,7 @@ import com.tejasnair.mediaplayer.ui.components.PageHeader
 import com.tejasnair.mediaplayer.ui.components.ShufflePill
 import com.tejasnair.mediaplayer.ui.components.SortOption
 import com.tejasnair.mediaplayer.ui.components.SortPill
+import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -354,56 +355,7 @@ fun LibraryScreen(
                                 if (filteredAlbums.isEmpty()) {
                                     EmptyTab("albums", searchQuery)
                                 } else {
-                                    LazyColumn(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(
-                                            bottom = LocalDockPadding.current,
-                                            top = 0.dp,
-                                            start = 0.dp,
-                                            end = 0.dp
-                                        )
-                                    ) {
-                                        items(filteredAlbums) { item ->
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable {
-                                                        val encodedAlbum = Uri.encode(item.album)
-                                                        val encodedArtist = Uri.encode(item.albumArtists)
-                                                        navController.navigate("album/$encodedAlbum/$encodedArtist") {
-                                                            launchSingleTop = true
-                                                        }
-                                                    }
-                                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                                                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                                                ) {
-                                                    AsyncImage(
-                                                        model = item.backCoverUri ?: item.songArtUri,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
-                                                        contentScale = ContentScale.Crop
-                                                    )
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(item.album, style = MaterialTheme.typography.bodyLarge,
-                                                             fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
-                                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        Text(item.albumArtists, style = MaterialTheme.typography.bodySmall,
-                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    AlbumsTab(filteredAlbums, navController)
                                 }
                             }
                             2 -> {
@@ -587,8 +539,6 @@ fun LibraryScreen(
         }
     }
 }
-
-private fun countOf(number: Int, noun: String) = if (number == 1) "1 $noun" else "$number ${noun}s"
 
 @Composable
 private fun EmptyTab(items: String, searchQuery: String) {

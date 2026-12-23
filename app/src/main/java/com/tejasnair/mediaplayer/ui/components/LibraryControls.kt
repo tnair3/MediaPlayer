@@ -44,6 +44,9 @@ import com.tejasnair.mediaplayer.R
 /** What a library tab is sorted by, and which way round. */
 data class LibrarySort(val option: SortOption, val ascending: Boolean = true)
 
+/** Such as "1 song" or "12 songs". */
+fun countOf(number: Int, noun: String): String = if (number == 1) "1 $noun" else "$number ${noun}s"
+
 /** The row under the library's tabs: how many items there are, then the tab's buttons. */
 @Composable
 fun LibraryBar(

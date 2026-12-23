@@ -50,8 +50,11 @@ import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
+import com.tejasnair.mediaplayer.ui.components.AlbumPeek
+import com.tejasnair.mediaplayer.ui.components.AlbumPeekState
 import com.tejasnair.mediaplayer.ui.components.BottomDock
 import com.tejasnair.mediaplayer.ui.components.ExpandingPlayerBound
+import com.tejasnair.mediaplayer.ui.components.LocalAlbumPeek
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.PlayerPosition
 import com.tejasnair.mediaplayer.ui.components.UploadToast
@@ -161,6 +164,7 @@ class MainActivity : ComponentActivity() {
                 songSeed = if (currentSongId == null) null else artworkSeed
             ) {
                 val navController = rememberNavController()
+                val albumPeek = remember { AlbumPeekState() }
                 val currentEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
 
@@ -175,7 +179,10 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    CompositionLocalProvider(LocalDockPadding provides dockPadding(sheetState, hasSong)) {
+                    CompositionLocalProvider(
+                        LocalDockPadding provides dockPadding(sheetState, hasSong),
+                        LocalAlbumPeek provides albumPeek
+                    ) {
                         NavHost(
                             navController = navController,
                             startDestination = BottomTab.HOME.route,
@@ -257,6 +264,8 @@ class MainActivity : ComponentActivity() {
                         playbackViewModel = playbackViewModel,
                         libraryViewModel = libraryViewModel
                     )
+
+                    AlbumPeek(albumPeek)
 
                     UploadToast(progress = uploadProgress)
                 }
