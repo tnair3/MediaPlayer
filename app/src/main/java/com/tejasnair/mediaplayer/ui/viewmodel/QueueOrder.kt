@@ -33,3 +33,9 @@ internal fun restoreUpcoming(
     return queue.take(upcomingStart) +
             queue.drop(upcomingStart).sortedBy { originalPosition[it.entryId] ?: Int.MAX_VALUE }
 }
+
+/** The part of the queue that differs between two orders of the same songs, or null if they match. */
+internal fun changedRange(queue: List<QueueEntry>, target: List<QueueEntry>): IntRange? {
+    val first = queue.indices.firstOrNull { queue[it] != target[it] } ?: return null
+    return first..queue.indices.last { queue[it] != target[it] }
+}
