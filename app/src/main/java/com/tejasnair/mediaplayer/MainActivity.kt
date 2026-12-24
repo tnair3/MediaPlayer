@@ -57,9 +57,11 @@ import com.tejasnair.mediaplayer.ui.components.CoverFlights
 import com.tejasnair.mediaplayer.ui.components.ExpandingPlayerBound
 import com.tejasnair.mediaplayer.ui.components.LocalAlbumPeek
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.NowPlaying
 import com.tejasnair.mediaplayer.ui.components.PlayerPosition
 import com.tejasnair.mediaplayer.ui.components.UploadToast
 import com.tejasnair.mediaplayer.ui.components.dockPadding
+import com.tejasnair.mediaplayer.ui.components.nowPlaying
 import com.tejasnair.mediaplayer.ui.components.rememberPlayerSheetState
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.navigation.ALBUM_ROUTE
@@ -166,7 +168,16 @@ class MainActivity : ComponentActivity() {
 
             val savedAppearance by settingsViewModel.appearance.collectAsState()
             val appearance = savedAppearance ?: return@setContent
-            val artworkSeed = rememberArtworkSeed(currentSong?.songArtUri)
+            // A vinyl keeps its own title, cover and colours all the way through
+            val vinyls by libraryViewModel.vinylSummaries.collectAsState()
+            val playingSide = playbackViewModel.playingSide
+            val playingVinyl = vinyls.find { it.vinyl.vinylId == playingSide?.vinylId }
+            val currentPlaying = nowPlaying(currentSong ?: lastSong, playingVinyl, playingSide?.sideId)
+            // Kept after the queue is cleared, like the song
+            var lastPlaying by remember { mutableStateOf<NowPlaying?>(null) }
+            LaunchedEffect(currentPlaying, hasSong) { if (hasSong) lastPlaying = currentPlaying }
+            val shownPlaying = if (hasSong) currentPlaying else lastPlaying
+            val artworkSeed = rememberArtworkSeed(shownPlaying?.cover)
 
             MediaPlayerTheme(
                 appearance = appearance,
@@ -285,7 +296,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
                         BottomDock(
-                            song = currentSong ?: lastSong,
+                            playing = shownPlaying,
                             hasSong = hasSong,
                             sheetState = sheetState,
                             selectedTab = selectedTab,
@@ -305,7 +316,7 @@ class MainActivity : ComponentActivity() {
 
                     ExpandingPlayerBound(
                         state = sheetState,
-                        song = currentSong ?: lastSong,
+                        playing = shownPlaying,
                         onClose = closePlayer,
                         playbackViewModel = playbackViewModel,
                         libraryViewModel = libraryViewModel

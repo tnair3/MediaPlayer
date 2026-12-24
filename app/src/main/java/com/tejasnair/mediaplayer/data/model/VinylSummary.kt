@@ -21,6 +21,17 @@ data class VinylSummary(
 ) {
     val durationMs: Long get() = sides.sumOf { it.durationMs }
 
+    /** The next side with songs, going back to the first after the last. Null when there is no other. */
+    fun sideAfter(sideId: String): SideSummary? = othersFrom(sideId).firstOrNull()
+
+    /** The side before, going round to the last from the first. With only two, it is the same as the one after. */
+    fun sideBefore(sideId: String): SideSummary? = othersFrom(sideId).lastOrNull()
+
+    private fun othersFrom(sideId: String): List<SideSummary> {
+        val current = sides.indexOfFirst { it.sideId == sideId }
+        return (sides.drop(current + 1) + sides.take(current.coerceAtLeast(0))).filter { it.songIds.isNotEmpty() }
+    }
+
     /** Where to play from: the place it got to last time, or the beginning. Null when it has no songs. */
     val start: VinylStart?
         get() {

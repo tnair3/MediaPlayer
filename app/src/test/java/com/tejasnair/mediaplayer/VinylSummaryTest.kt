@@ -4,6 +4,8 @@ import com.tejasnair.mediaplayer.data.model.SideTrackInfo
 import com.tejasnair.mediaplayer.data.model.Vinyl
 import com.tejasnair.mediaplayer.data.model.VinylStart
 import com.tejasnair.mediaplayer.data.model.summariseVinyls
+import com.tejasnair.mediaplayer.ui.components.NowPlaying
+import com.tejasnair.mediaplayer.ui.components.nowPlaying
 import com.tejasnair.mediaplayer.ui.screens.playLabel
 import com.tejasnair.mediaplayer.ui.screens.trackLabel
 import org.junit.Assert.assertEquals
@@ -52,6 +54,33 @@ class VinylSummaryTest {
         assertEquals(VinylStart("drives-A", "Side A", "2", 9_000L, isPartWay = true), start("A", "2", 9_000L))
         assertEquals(VinylStart("drives-B", "Side B", "3", 0L, isPartWay = false), start("B", "3"))
         assertEquals("Side A", start("B", "deleted", 9_000L).sideName)
+    }
+
+    @Test
+    fun flipping_goesRoundAndSkipsEmptySides() {
+        val tracks = listOf(track("A", 1), track("B", null), track("C", 1), track("A", 1, vinyl = "blank"))
+        val (three, one) = summariseVinyls(listOf(drives, blank), tracks)
+        assertEquals("Side C", three.sideAfter("drives-A")?.name)
+        assertEquals("Side A", three.sideAfter("drives-C")?.name)
+        assertNull(one.sideAfter("blank-A"))
+    }
+
+    @Test
+    fun flippingBack_goesTheOtherWay() {
+        val tracks = listOf("A", "B", "C", "D").map { track(it, 1) }
+        val vinyl = summariseVinyls(listOf(drives), tracks).single()
+        assertEquals("Side B", vinyl.sideBefore("drives-C")?.name)
+        assertEquals("Side D", vinyl.sideBefore("drives-A")?.name)
+
+        val two = summariseVinyls(listOf(drives), tracks.take(2)).single()
+        assertEquals(two.sideAfter("drives-A"), two.sideBefore("drives-A"))
+    }
+
+    @Test
+    fun miniPlayer_showsTheVinylAndItsSide() {
+        val vinyl = summariseVinyls(listOf(drives), listOf(track("A", 1), track("B", 1))).single()
+        assertEquals(NowPlaying("Late Drives", "Side B", null), nowPlaying(null, vinyl, "drives-B"))
+        assertNull(nowPlaying(null, null, null))
     }
 
     @Test

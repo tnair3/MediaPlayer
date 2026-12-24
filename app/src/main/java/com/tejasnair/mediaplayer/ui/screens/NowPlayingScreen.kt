@@ -46,6 +46,7 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -162,18 +163,25 @@ private fun readSampleRate(filePath: String): Int? {
     }
 }
 
-/** The full player. The queue opens over it and comes back with back or its own back button. */
+/** The full player, or a turntable for a vinyl. The queue, or the vinyl's tracks, opens over it and comes back with back or its own back button. */
 @Composable
 fun NowPlayingScreen(
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
+    cover: String?,
     onBackClick: () -> Unit,
+    spin: MutableFloatState,
     artworkAlpha: () -> Float = { 1f },
     onArtworkPositioned: (LayoutCoordinates?) -> Unit = {}
 ) {
     val allSongs by libraryViewModel.allSongs.collectAsState()
     val currentSong = allSongs.find { it.songId == playbackViewModel.currentSongId }
     var showQueue by rememberSaveable { mutableStateOf(false) }
+
+    val side = playbackViewModel.playingSide
+    val vinyls by libraryViewModel.vinylSummaries.collectAsState()
+    val vinyl = side?.let { playing -> vinyls.find { it.vinyl.vinylId == playing.vinylId } }
+    val songsById = remember(allSongs) { allSongs.associateBy { it.songId } }
 
     HideStatusBar()
     BackHandler(enabled = showQueue) { showQueue = false }
@@ -199,13 +207,32 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            PlayerBackdrop(artUri = currentSong?.songArtUri)
+            PlayerBackdrop(artUri = cover)
 
-            if (isQueue) {
+            if (isQueue && vinyl != null) {
+                SideTracksScreen(
+                    sideName = vinyl.sides.find { it.sideId == side.sideId }?.name ?: "this side",
+                    songsById = songsById,
+                    playbackViewModel = playbackViewModel,
+                    onBack = { showQueue = false }
+                )
+            } else if (isQueue) {
                 QueueScreen(
                     libraryViewModel = libraryViewModel,
                     playbackViewModel = playbackViewModel,
                     onBack = { showQueue = false }
+                )
+            } else if (vinyl != null) {
+                VinylPlayerPage(
+                    summary = vinyl,
+                    songsById = songsById,
+                    cover = cover,
+                    playbackViewModel = playbackViewModel,
+                    onClose = onBackClick,
+                    onOpenTracks = { showQueue = true },
+                    spin = spin,
+                    labelAlpha = artworkAlpha,
+                    onLabelPositioned = onArtworkPositioned
                 )
             } else {
                 PlayerPage(

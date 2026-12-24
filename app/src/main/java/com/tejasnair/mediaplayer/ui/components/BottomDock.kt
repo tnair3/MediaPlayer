@@ -99,7 +99,6 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.R
-import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -126,11 +125,11 @@ fun dockPadding(state: PlayerSheetState, hasSong: Boolean): Dp {
 
 /**
  * The mini player and the tabs in one card. Swipe the player half up to open it, or down to clear
- * the queue. [song] is the last song played, so it can still be drawn while it is swiped away.
+ * the queue. [playing] is kept from the last song, so it can still be drawn while it is swiped away.
  */
 @Composable
 fun BottomDock(
-    song: Song?,
+    playing: NowPlaying?,
     hasSong: Boolean,
     sheetState: PlayerSheetState,
     selectedTab: BottomTab,
@@ -253,7 +252,7 @@ fun BottomDock(
                                 .shrinkAsDismissed(sheetState)
                         ) {
                             MiniPlayer(
-                                song = song,
+                                playing = playing,
                                 playbackViewModel = playbackViewModel,
                                 onOpenPlayer = onOpenPlayer,
                                 onDismissQueue = onDismissQueue,
@@ -387,7 +386,7 @@ private class SeamShape(
 
 @Composable
 internal fun MiniPlayer(
-    song: Song?,
+    playing: NowPlaying?,
     playbackViewModel: PlaybackViewModel,
     onOpenPlayer: () -> Unit,
     onDismissQueue: () -> Unit,
@@ -426,7 +425,7 @@ internal fun MiniPlayer(
                     }
             ) {
                 AsyncImage(
-                    model = song?.songArtUri,
+                    model = playing?.cover,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -439,7 +438,7 @@ internal fun MiniPlayer(
 
                 Column(modifier = Modifier.padding(end = 12.dp)) {
                     Text(
-                        text = song?.title.orEmpty(),
+                        text = playing?.title.orEmpty(),
                         style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 21.sp),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground,
@@ -447,7 +446,7 @@ internal fun MiniPlayer(
                         modifier = Modifier.basicMarquee()
                     )
                     Text(
-                        text = song?.artists.orEmpty(),
+                        text = playing?.detail.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

@@ -86,12 +86,13 @@ fun VinylSleeve(
     }
 }
 
-private fun DrawScope.drawDisc(label: Color, hole: Color) {
+/** A record that fills the space. The label and hole are sized compared to it. */
+internal fun DrawScope.drawDisc(label: Color, hole: Color, labelSize: Float = 0.32f, holeSize: Float = 0.05f) {
     val radius = size.minDimension / 2
     drawCircle(DiscBlack, radius)
     for (groove in 21..48 step 3) {
         drawCircle(GrooveGrey, radius * groove / 50f, style = Stroke(radius / 100f))
     }
-    drawCircle(label, radius * 0.32f)
-    drawCircle(hole, radius * 0.05f)
+    drawCircle(label, radius * labelSize)
+    drawCircle(hole, radius * holeSize)
 }

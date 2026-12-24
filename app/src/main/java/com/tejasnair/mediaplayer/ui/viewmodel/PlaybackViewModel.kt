@@ -40,6 +40,12 @@ private const val EXTRA_QUEUE_ENTRY_ID = "queueEntryId"
 /** A song taken out of the queue, kept so it can go back in the same place. */
 private class RemovedSong(val item: MediaItem, val index: Int)
 
+/** How long a record takes to turn over before its other side plays. */
+internal const val FLIP_MILLIS = 850L
+
+/** A side of a vinyl that is about to play, once the record has been turned over. */
+class Flip(val songs: List<Song>, val source: QueueSource, val isBack: Boolean)
+
 /** Everything needed to bring back a queue that was just cleared. */
 private class DismissedQueue(
     val items: List<MediaItem>,
@@ -94,6 +100,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Whether the queue has played to its end. */
     var hasFinished by mutableStateOf(false)
         private set
+
+    /** Set while the record is being turned over. */
+    var flippingTo by mutableStateOf<Flip?>(null)
+        private set
+    private var flipJob: Job? = null
 
     val canSkip: Boolean get() = playingSide == null
 
@@ -201,6 +212,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         source: QueueSource = QueueSource.Library,
         positionMs: Long = 0L
     ) {
+        cancelFlip()
         // Always reset shuffle when starting a new queue
         isShuffleOn = false
         originalOrder = emptyList()
@@ -224,8 +236,34 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         player.play()
     }
 
+    /** Lifts the needle, turns the record over and plays [songs] from the start. [isBack] turns it the other way. */
+    fun flipTo(songs: List<Song>, source: QueueSource, isBack: Boolean = false) {
+        if (songs.isEmpty()) return
+        cancelFlip()
+        browser?.pause()
+        flippingTo = Flip(songs, source, isBack)
+        // Here rather than on the page, so the new side still plays if the player is closed part way
+        flipJob = viewModelScope.launch {
+            delay(FLIP_MILLIS.milliseconds)
+            finishFlip()
+        }
+    }
+
+    private fun finishFlip() {
+        val flip = flippingTo ?: return
+        playSong(flip.songs.first(), flip.songs, flip.source)
+    }
+
+    private fun cancelFlip() {
+        flippingTo = null
+        flipJob?.cancel()
+        flipJob = null
+    }
+
     fun togglePlayPause() {
         val player = browser ?: return
+        // Nothing plays while the record turns over, so this can only mean play the new side now
+        if (flippingTo != null) return finishFlip()
         if (player.isPlaying) {
             player.pause()
             return
@@ -256,6 +294,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** Stops playback and clears the queue. [undoDismiss] can bring it back. */
     fun dismissQueue() {
+        cancelFlip()
         removedSong = null
         val player = browser
         if (player != null && player.mediaItemCount > 0) {
@@ -327,7 +366,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun playFromQueue(index: Int) {
+        if (index !in currentQueue.indices) return
+        cancelFlip()
         browser?.seekTo(index, 0L)
+        currentPosition = 0L
         browser?.play()
     }
 
