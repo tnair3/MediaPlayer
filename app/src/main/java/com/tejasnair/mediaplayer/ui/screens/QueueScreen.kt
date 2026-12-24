@@ -7,10 +7,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,21 +42,19 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -70,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Song
@@ -91,25 +89,6 @@ private data class QueuedSong(val queueIndex: Int, val entryId: String, val song
 
 private enum class RowKind { PLAYED, CURRENT, UPCOMING }
 
-/**
- * Moves a dragged row past its neighbours once it is more than halfway over them.
- * Returns the row's new place in the list, and how far it still sits from that place.
- */
-internal fun dragStep(index: Int, offset: Float, rowHeight: Float, lastIndex: Int): Pair<Int, Float> {
-    if (rowHeight <= 0f) return index to offset
-    var place = index
-    var remaining = offset
-    while (remaining > rowHeight / 2 && place < lastIndex) {
-        place++
-        remaining -= rowHeight
-    }
-    while (remaining < -rowHeight / 2 && place > 0) {
-        place--
-        remaining += rowHeight
-    }
-    return place to remaining
-}
-
 /** The queue, opened at the song playing now, with played songs above it. */
 @Composable
 fun QueueScreen(
@@ -127,64 +106,33 @@ fun QueueScreen(
     val current = queue.getOrNull(currentIndex)
     val queuedUpcoming = if (currentIndex >= 0) queue.drop(currentIndex + 1) else queue
 
-    // While a row is dragged, the list shows this order. It only reaches the player on release
-    var draftUpcoming by remember { mutableStateOf<List<QueuedSong>?>(null) }
-    var draggedKey by remember { mutableStateOf<String?>(null) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    var rowHeight by remember { mutableIntStateOf(0) }
-    val upcoming = draftUpcoming ?: queuedUpcoming
+    // While a row is dragged, the list shows its draft. The new order only reaches the player on release
+    val order = remember { ListDrag<QueuedSong> { it.entryId } }
+    val upcoming = order.draft?.let { draft ->
+        // A song can start playing while the list is being dragged
+        val stillUpcoming = queuedUpcoming.mapTo(HashSet()) { it.entryId }
+        draft.filter { it.entryId in stillUpcoming }
+    } ?: queuedUpcoming
 
     // Opens with the song playing now at the top
     val firstCurrentItem = if (played.isEmpty()) 0 else played.size + 1
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = firstCurrentItem)
-    val autoScrollEdge = with(LocalDensity.current) { 72.dp.toPx() }
-    val autoScrollSpeed = with(LocalDensity.current) { 6.dp.toPx() }
-
-    fun moveDraggedRow(delta: Float) {
-        val draft = draftUpcoming ?: return
-        val index = draft.indexOfFirst { it.entryId == draggedKey }
-        if (index == -1) return
-        val (place, remaining) = dragStep(index, dragOffset + delta, rowHeight.toFloat(), draft.lastIndex)
-        if (place != index) draftUpcoming = draft.toMutableList().apply { add(place, removeAt(index)) }
-        dragOffset = remaining
-    }
+    val drag = rememberRowDrag(listState, order)
 
     fun startDrag(item: QueuedSong) {
-        draftUpcoming = queuedUpcoming
-        draggedKey = item.entryId
-        dragOffset = 0f
+        order.start(queuedUpcoming, item)
+        drag.start(item.entryId)
     }
 
-    fun endDrag() {
-        val draft = draftUpcoming
-        val dragged = queuedUpcoming.find { it.entryId == draggedKey }
-        if (draft != null && dragged != null) {
-            val target = draft.indexOfFirst { it.entryId == dragged.entryId }
-            val targetQueueIndex = queuedUpcoming.getOrNull(target)?.queueIndex
-            if (targetQueueIndex != null && targetQueueIndex != dragged.queueIndex) {
-                playbackViewModel.moveQueueItem(dragged.queueIndex, targetQueueIndex)
-            }
+    fun endDrag(item: QueuedSong) {
+        val from = queuedUpcoming.find { it.entryId == item.entryId }
+        val to = queuedUpcoming.getOrNull(upcoming.indexOfFirst { it.entryId == item.entryId })
+        if (from != null && to != null && from.queueIndex != to.queueIndex) {
+            playbackViewModel.moveQueueItem(from.queueIndex, to.queueIndex)
         }
-        draftUpcoming = null
-        draggedKey = null
-        dragOffset = 0f
-    }
-
-    // Scrolls while a dragged row is held near the top or bottom of the list
-    LaunchedEffect(draggedKey) {
-        if (draggedKey == null) return@LaunchedEffect
-        while (true) {
-            withFrameNanos { }
-            val layout = listState.layoutInfo
-            val item = layout.visibleItemsInfo.find { it.key == draggedKey } ?: continue
-            val top = item.offset + dragOffset
-            val speed = when {
-                top + item.size > layout.viewportEndOffset - autoScrollEdge -> autoScrollSpeed
-                top < layout.viewportStartOffset + autoScrollEdge -> -autoScrollSpeed
-                else -> 0f
-            }
-            if (speed != 0f) moveDraggedRow(listState.scrollBy(speed))
-        }
+        drag.end()
+        order.end()
+        order.clear()
     }
 
     // Undo only lasts a few seconds, and not past leaving the queue
@@ -211,6 +159,7 @@ fun QueueScreen(
 
             LazyColumn(
                 state = listState,
+                userScrollEnabled = drag.key == null,
                 contentPadding = listPadding(),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -244,16 +193,14 @@ fun QueueScreen(
                 }
 
                 itemsIndexed(upcoming, key = { _, item -> item.entryId }) { place, item ->
-                    val isDragged = item.entryId == draggedKey
+                    val isDragged = item.entryId == drag.key
 
                     SwipeToRemove(
-                        enabled = draggedKey == null && playbackViewModel.canSkip,
+                        enabled = drag.key == null && playbackViewModel.canSkip,
                         onRemove = { playbackViewModel.removeFromQueue(item.queueIndex) },
                         modifier = Modifier
-                            .then(if (isDragged) Modifier else Modifier.animateItem())
-                            .zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer { translationY = if (isDragged) dragOffset else 0f }
-                            .onSizeChanged { rowHeight = it.height }
+                            .then(if (drag.isRaised(item.entryId)) Modifier else Modifier.animateItem())
+                            .draggedBy(drag, item.entryId)
                             .semantics {
                                 if (playbackViewModel.canSkip) customActions = buildList {
                                     if (place > 0) add(CustomAccessibilityAction("Move up") {
@@ -279,8 +226,8 @@ fun QueueScreen(
                                     DragHandle(
                                         title = item.song.title,
                                         onDragStart = { startDrag(item) },
-                                        onDrag = ::moveDraggedRow,
-                                        onDragEnd = ::endDrag
+                                        onDrag = drag::move,
+                                        onDragEnd = { endDrag(item) }
                                     )
                                 }
                             }
@@ -496,18 +443,42 @@ internal fun DragHandle(
     val move by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onDragEnd)
 
+    // The row can go while it is still held, such as when its song starts playing
+    var isHeld by remember { mutableStateOf(false) }
+    fun letGo() {
+        if (isHeld) end()
+        isHeld = false
+    }
+    DisposableEffect(Unit) { onDispose { letGo() } }
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(width = 48.dp, height = 64.dp)
             .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { start() },
-                    onDragEnd = { end() },
-                    onDragCancel = { end() }
-                ) { change, amount ->
-                    change.consume()
-                    move(amount.y)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var distance = 0f
+                    val first = awaitTouchSlopOrCancellation(down.id) { change, overSlop ->
+                        change.consume()
+                        distance = overSlop.y
+                    } ?: return@awaitEachGesture
+
+                    isHeld = true
+                    start()
+                    move(distance)
+                    try {
+                        // Takes every event, even ones where the finger is still. Otherwise the player
+                        // would think that nothing wants the gesture, and use it to close itself
+                        do {
+                            val event = awaitPointerEvent()
+                            val finger = event.changes.find { it.id == first.id }
+                            if (finger != null) move(finger.positionChange().y)
+                            event.changes.forEach { it.consume() }
+                        } while (finger?.pressed == true)
+                    } finally {
+                        letGo()
+                    }
                 }
             }
             .semantics { contentDescription = "Drag to reorder $title" }

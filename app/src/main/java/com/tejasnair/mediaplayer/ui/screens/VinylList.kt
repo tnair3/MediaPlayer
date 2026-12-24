@@ -48,7 +48,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -61,7 +60,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.SideDraft
@@ -133,24 +131,13 @@ internal fun VinylList(
 ) {
     val latestVinyl by rememberUpdatedState(vinyl)
     val latestOnChange by rememberUpdatedState(onChange)
-    val drag = remember {
-        SongDrag(
-            draft = { latestVinyl },
-            onMoved = { moved ->
-                latestOnChange(moved)
-                // Otherwise the list would follow the top row when that is the one that moved
-                listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
-            }
-        )
-    }
+    val order = remember { SongDrag(draft = { latestVinyl }, onMoved = { latestOnChange(it) }) }
     val density = LocalDensity.current
-    AutoScroll(
-        draggedKey = drag.songId,
-        offset = { drag.offset },
+    val drag = rememberRowDrag(
         listState = listState,
-        bottomEdge = 0f,
-        topEdge = with(density) { WindowInsets.safeDrawing.getTop(density) + BarHeight.toPx() },
-        onScrolled = drag::move
+        mover = order,
+        scale = 1.02f,
+        topEdge = with(density) { WindowInsets.safeDrawing.getTop(density) + BarHeight.toPx() }
     )
 
     val rows = remember(sides) {
@@ -163,11 +150,12 @@ internal fun VinylList(
 
     LazyColumn(
         state = listState,
+        userScrollEnabled = drag.key == null,
         contentPadding = PaddingValues(bottom = LocalDockPadding.current),
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .sideCards(vinyl, listState, drag.songId)
+            .sideCards(vinyl, listState, drag.key as? String)
     ) {
         item(key = "header") { header() }
 
@@ -181,33 +169,31 @@ internal fun VinylList(
                     onRename = { onChange(vinyl.withSideName(row.shown.side.sideId, it)) },
                     onPlay = { onPlay(row.shown, row.shown.songs.firstOrNull()) },
                     onRemove = { onRemoveSide(row.shown.side) },
-                    modifier = Modifier.onSizeChanged { drag.heights = drag.heights.copy(sideTop = it.height) }
+                    modifier = Modifier.onSizeChanged { order.heights = order.heights.copy(sideTop = it.height) }
                 )
 
                 is VinylRow.Track -> {
                     val song = row.song
-                    val isDragged = song.songId == drag.songId
                     VinylTrack(
                         song = song,
                         label = row.label,
                         isCurrent = song.songId == currentSongId,
                         isPlaying = isPlaying,
-                        isDragged = isDragged,
+                        isDragged = song.songId == drag.key,
                         edit = edit,
-                        drag = drag,
+                        onDragStart = {
+                            order.songId = song.songId
+                            drag.start(song.songId)
+                        },
+                        onDrag = drag::move,
+                        onDragEnd = drag::end,
                         onPlay = { onPlay(row.shown, song) },
                         onOpenOptions = { onOpenSong(row.shown, song) },
                         onRemove = { onChange(vinyl.withoutSong(row.shown.side.sideId, song.songId)) },
                         modifier = Modifier
                             // Only once the page has finished changing, or rows would lag behind it
-                            .then(if (edit.isDone && !isDragged) Modifier.animateItem() else Modifier)
-                            .zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer {
-                                translationY = if (isDragged) drag.offset else 0f
-                                scaleX = if (isDragged) 1.02f else 1f
-                                scaleY = scaleX
-                            }
-                            .onSizeChanged { drag.heights = drag.heights.copy(song = it.height) }
+                            .then(if (edit.isDone && !drag.isRaised(song.songId)) Modifier.animateItem() else Modifier)
+                            .draggedBy(drag, song.songId)
                             .semantics { if (edit.isEditing) customActions = moveActions(vinyl, song.songId, onChange) }
                     )
                 }
@@ -215,7 +201,7 @@ internal fun VinylList(
                 is VinylRow.SideBottom -> Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onSizeChanged { drag.heights = drag.heights.copy(sideBottom = it.height) }
+                        .onSizeChanged { order.heights = order.heights.copy(sideBottom = it.height) }
                         .growHeight(from = 8.dp + CardGap, progress = edit.value)
                 ) {
                     if (edit.showsEditor) {
@@ -386,7 +372,9 @@ private fun VinylTrack(
     isPlaying: Boolean,
     isDragged: Boolean,
     edit: EditProgress,
-    drag: SongDrag,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
     onPlay: () -> Unit,
     onOpenOptions: () -> Unit,
     onRemove: () -> Unit,
@@ -495,9 +483,9 @@ private fun VinylTrack(
             Box(modifier = Modifier.height(58.dp).growWidth(edit.value).arriving(edit.value)) {
                 DragHandle(
                     title = song.title,
-                    onDragStart = { drag.start(song.songId) },
-                    onDrag = drag::move,
-                    onDragEnd = drag::end
+                    onDragStart = onDragStart,
+                    onDrag = onDrag,
+                    onDragEnd = onDragEnd
                 )
             }
         }

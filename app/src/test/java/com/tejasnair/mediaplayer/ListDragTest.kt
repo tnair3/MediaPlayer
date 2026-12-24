@@ -2,20 +2,19 @@ package com.tejasnair.mediaplayer
 
 import com.tejasnair.mediaplayer.ui.screens.ListDrag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ListDragTest {
 
     private val songs = listOf("a", "b", "c", "d")
-    private fun dragOf(item: String) = ListDrag<String> { it }.apply {
-        rowHeight = 72
-        start(songs, item)
-    }
+    private fun dragOf(item: String) = ListDrag<String> { it }.apply { start(songs, item) }
 
     @Test
     fun drag_movesTheRowAndKeepsTheNewOrderUntilSaved() {
         val drag = dragOf("a")
-        drag.move(150f)
+        assertTrue(drag.moveOver(150f, rowHeight = 72))
         assertEquals(listOf("b", "c", "a", "d"), drag.end())
         assertEquals(listOf("b", "c", "a", "d"), drag.draft)
         drag.clear()
@@ -25,8 +24,9 @@ class ListDragTest {
     @Test
     fun droppingARowWhereItStarted_savesNothing() {
         val drag = dragOf("b")
-        drag.move(80f)
-        drag.move(-80f)
+        assertFalse(drag.moveOver(30f, rowHeight = 72))
+        drag.moveOver(80f, rowHeight = 72)
+        drag.moveOver(-80f, rowHeight = 72)
         assertEquals(null, drag.end())
         assertEquals(null, drag.draft)
     }
@@ -34,8 +34,16 @@ class ListDragTest {
     @Test
     fun aSavedChange_doesNotInterruptADrag() {
         val drag = dragOf("c")
-        drag.move(-80f)
+        drag.moveOver(-80f, rowHeight = 72)
         drag.clear()
         assertEquals(listOf("a", "c", "b", "d"), drag.draft)
+    }
+
+    @Test
+    fun rowsAtTheEnds_canOnlyMoveInwards() {
+        assertFalse(dragOf("a").canMove(isDown = false))
+        assertTrue(dragOf("a").canMove(isDown = true))
+        assertTrue(dragOf("d").canMove(isDown = false))
+        assertFalse(dragOf("d").canMove(isDown = true))
     }
 }

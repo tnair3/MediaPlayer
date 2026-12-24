@@ -6,9 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,8 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.PinType
@@ -123,16 +122,17 @@ private fun PlaylistPage(
     var removed by remember { mutableStateOf<SongToPlaylist?>(null) }
 
     val listState = rememberLazyListState()
-    val drag = remember { ListDrag<Song> { it.songId } }
-    val shownSongs = drag.draft ?: songs
+    val order = remember { ListDrag<Song> { it.songId } }
+    val shownSongs = order.draft ?: songs
     val canReorder = isEditing && !playlist.sortByTitle
-    LaunchedEffect(songs) { drag.clear() }
-    AutoScroll(
-        draggedKey = drag.draggedKey,
-        offset = { drag.offset },
+    LaunchedEffect(songs) { order.clear() }
+    val density = LocalDensity.current
+    val drag = rememberRowDrag(
         listState = listState,
-        bottomEdge = with(LocalDensity.current) { LocalDockPadding.current.toPx() },
-        onScrolled = drag::move
+        mover = order,
+        scale = 1.02f,
+        topEdge = WindowInsets.safeDrawing.getTop(density).toFloat(),
+        bottomEdge = with(density) { LocalDockPadding.current.toPx() }
     )
 
     LaunchedEffect(removed) {
@@ -175,6 +175,7 @@ private fun PlaylistPage(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
+            userScrollEnabled = drag.key == null,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = LocalDockPadding.current)
         ) {
@@ -256,25 +257,17 @@ private fun PlaylistPage(
             if (hint != null) item(key = "hint") { Hint(hint) }
 
             itemsIndexed(shownSongs, key = { _, song -> song.songId }) { place, song ->
-                val isDragged = song.songId == drag.draggedKey
-
                 fun moveBy(places: Int): Boolean {
                     saveOrder(shownSongs.toMutableList().apply { add(place + places, removeAt(place)) })
                     return true
                 }
 
                 SwipeToRemove(
-                    enabled = isEditing && drag.draggedKey == null,
+                    enabled = isEditing && drag.key == null,
                     onRemove = { remove(song) },
                     modifier = Modifier
-                        .then(if (isDragged) Modifier else Modifier.animateItem())
-                        .zIndex(if (isDragged) 1f else 0f)
-                        .graphicsLayer {
-                            translationY = if (isDragged) drag.offset else 0f
-                            scaleX = if (isDragged) 1.02f else 1f
-                            scaleY = scaleX
-                        }
-                        .onSizeChanged { drag.rowHeight = it.height }
+                        .then(if (drag.isRaised(song.songId)) Modifier else Modifier.animateItem())
+                        .draggedBy(drag, song.songId)
                         .padding(horizontal = 14.dp)
                         .semantics {
                             if (canReorder) customActions = buildList {
@@ -302,9 +295,15 @@ private fun PlaylistPage(
                                 if (canReorder) {
                                     DragHandle(
                                         title = song.title,
-                                        onDragStart = { drag.start(shownSongs, song) },
+                                        onDragStart = {
+                                            order.start(shownSongs, song)
+                                            drag.start(song.songId)
+                                        },
                                         onDrag = drag::move,
-                                        onDragEnd = { drag.end()?.let(::saveOrder) }
+                                        onDragEnd = {
+                                            drag.end()
+                                            order.end()?.let(::saveOrder)
+                                        }
                                     )
                                 }
                             }

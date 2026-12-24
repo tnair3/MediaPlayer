@@ -66,11 +66,11 @@ class VinylDraftTest {
         assertEquals(-20f, left)
 
         // From the end of side A, side B is 140 away
-        assertEquals(draft to 70f, dragSong(draft, "3", 70f, heights))
-        val (nextSide, rest) = dragSong(draft, "3", 80f, heights)
+        assertEquals(draft to 100f, dragSong(draft, "3", 100f, heights))
+        val (nextSide, rest) = dragSong(draft, "3", 120f, heights)
         assertEquals(listOf(listOf("1", "2"), listOf("3", "4")), songsOn(nextSide))
-        assertEquals(-60f, rest)
-        assertEquals(draft to 0f, dragSong(nextSide, "3", rest - 80f, heights))
+        assertEquals(-20f, rest)
+        assertEquals(draft to 0f, dragSong(nextSide, "3", rest - 120f, heights))
     }
 
     @Test
