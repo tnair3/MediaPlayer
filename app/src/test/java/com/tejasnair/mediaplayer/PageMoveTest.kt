@@ -4,6 +4,8 @@ import com.tejasnair.mediaplayer.ui.navigation.ALBUM_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PageMove
+import com.tejasnair.mediaplayer.ui.navigation.VINYL_EDITOR_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.VINYL_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.pageMove
 import com.tejasnair.mediaplayer.ui.navigation.tabDirection
 import org.junit.Assert.assertEquals
@@ -20,16 +22,17 @@ class PageMoveTest {
     }
 
     @Test
-    fun albumsAndPlaylists_openByTheirCoverFromAnywhere() {
+    fun albumsPlaylistsAndVinyls_openByTheirCoverFromAnywhere() {
         assertEquals(PageMove.COVER, pageMove("library", ALBUM_ROUTE))
         assertEquals(PageMove.COVER, pageMove(PLAYLIST_ROUTE, "library"))
         assertEquals(PageMove.COVER, pageMove("favourites", ALBUM_ROUTE))
+        assertEquals(PageMove.COVER, pageMove("library", VINYL_ROUTE))
     }
 
     @Test
     fun otherPages_slide() {
         assertEquals(PageMove.SLIDE, pageMove(PLAYLIST_ROUTE, PLAYLIST_PICKER_ROUTE))
         assertEquals(PageMove.SLIDE, pageMove("home", "settings"))
-        assertEquals(PageMove.SLIDE, pageMove("library", "vinyl/{vinylId}"))
+        assertEquals(PageMove.SLIDE, pageMove(VINYL_ROUTE, VINYL_EDITOR_ROUTE))
     }
 }

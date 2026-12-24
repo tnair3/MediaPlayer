@@ -116,12 +116,12 @@ fun AlbumScreen(
                                 onOpenDialog = { openDialog = it }
                             )
                         }
-                    ) { modifier ->
+                    ) { flight ->
                         AsyncImage(
                             model = rememberCoverRequest(cover),
                             contentDescription = "Album cover",
                             contentScale = ContentScale.Crop,
-                            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                            modifier = squareCover(flight, 262.dp).background(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }
                 }

@@ -1,11 +1,8 @@
 package com.tejasnair.mediaplayer.ui.screens
 
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,10 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,33 +28,18 @@ import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.VinylSide
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
-import com.tejasnair.mediaplayer.ui.components.FeatureVinylButton
-import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
-import com.tejasnair.mediaplayer.ui.components.StyledButton
-import com.tejasnair.mediaplayer.ui.components.SongSheet
-import com.tejasnair.mediaplayer.ui.components.VinylDetailsView
 import com.tejasnair.mediaplayer.ui.components.VinylSongsView
 import com.tejasnair.mediaplayer.ui.components.drawScrollbar
-import com.tejasnair.mediaplayer.ui.navigation.openAlbum
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
-import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
-import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.io.File
 
+/** Edits a vinyl's details, sides and songs. */
 @Composable
-fun VinylDetailsScreen(
-    vinylId: String,
-    libraryViewModel: LibraryViewModel,
-    playbackViewModel: PlaybackViewModel,
-    navController: NavController,
-    onOpenPlayer: () -> Unit
-) {
-    val context = LocalContext.current
-
+fun VinylDetailsScreen(vinylId: String, libraryViewModel: LibraryViewModel, navController: NavController) {
     val record by libraryViewModel.getFullVinylRecordById(vinylId).collectAsState(initial = null)
     val vinyl by remember(record) { derivedStateOf { record?.vinyl } }
     val sides by remember(record) { derivedStateOf { record?.sides?.map { it.side }?.sortedBy { it.position } ?: emptyList() } }
@@ -75,20 +53,10 @@ fun VinylDetailsScreen(
     }.collectAsState(initial = emptyMap())
 
     val orderedSongs by remember(sides, sideSongsMap) { derivedStateOf { sides.flatMap { sideSongsMap[it.vinylSideId] ?: emptyList() } } }
-    val totalSongCount by remember(sideSongsMap) { derivedStateOf { sideSongsMap.values.sumOf { it.size } } }
-    val favouriteSongs by libraryViewModel.favouriteSongs.collectAsState(initial = emptyList())
-    val favouriteIds by remember(favouriteSongs) { derivedStateOf { favouriteSongs.map { it.songId }.toHashSet() } }
-    var showSongsView by remember { mutableStateOf(value = false) }
-    var showDetailsOptionsMenu by remember { mutableStateOf(value = false) }
     var showSongsOptionsMenu by remember { mutableStateOf(value = false) }
     var showEditDetailsDialog by remember { mutableStateOf(value = false) }
-    var showDeleteVinylDialog by remember { mutableStateOf(value = false) }
     var showManageSidesDialog by remember { mutableStateOf(value = false) }
     var showAddSongsDialog by remember { mutableStateOf(value = false) }
-    var showSelectSidePlayDialog by remember { mutableStateOf(value = false) }
-    var isEditSongsMode by remember { mutableStateOf(value = false) }
-    var selectedSongId by remember { mutableStateOf<String?>(value = null) }
-    val selectedSong by remember { derivedStateOf { orderedSongs.find { it.songId == selectedSongId } } }
     var hasLoadedInitially by remember { mutableStateOf(value = false) }
 
     LaunchedEffect(key1 = record) {
@@ -107,18 +75,6 @@ fun VinylDetailsScreen(
             }
         }
         return
-    }
-
-    if (showDeleteVinylDialog) {
-        DeleteConfirmationDialog(
-            primaryText = "Delete Vinyl",
-            secondaryText = "Are you sure you want to delete \"${currentVinyl.title}\"? This cannot be undone.",
-            onConfirm = {
-                libraryViewModel.deleteVinyl(vinylId)
-                showDeleteVinylDialog = false
-            },
-            onDismiss = { showDeleteVinylDialog = false }
-        )
     }
 
     if (showEditDetailsDialog) {
@@ -459,155 +415,20 @@ fun VinylDetailsScreen(
         )
     }
 
-    if (showSelectSidePlayDialog) {
-        val lazyGridState = rememberLazyGridState()
-
-        AlertDialog(
-            onDismissRequest = { showSelectSidePlayDialog = false },
-            modifier = Modifier
-                .padding(vertical = 28.dp)
-                .heightIn(max = 650.dp),
-            confirmButton = {
-                TextButton(onClick = { showSelectSidePlayDialog = false }) {
-                    Text(text = "Cancel")
-                }
-            },
-            title = { Text(text = "Select Side to Play") },
-            text = {
-                Column {
-                    val scrollbarColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        state = lazyGridState,
-                        verticalArrangement = Arrangement.spacedBy(space = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .drawScrollbar(lazyGridState, scrollbarColor)
-                            .padding(end = 8.dp)
-                    ) {
-                        items(sides, key = { it.vinylSideId }) { side ->
-                            val songsForSide = sideSongsMap[side.vinylSideId] ?: emptyList()
-
-                            StyledButton(
-                                label = if (songsForSide.size == 1) "1 song" else "${songsForSide.size} songs",
-                                onClick = {
-                                    if (songsForSide.isNotEmpty()) {
-                                        playbackViewModel.playSong(
-                                            selectedSong = songsForSide.first(),
-                                            playlist = songsForSide,
-                                            source = QueueSource.vinyl(vinylId)
-                                        )
-                                    }
-                                    showSelectSidePlayDialog = false
-                                },
-                                enabled = songsForSide.isNotEmpty(),
-                                cornerRadius = 12.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(text = side.sideName)
-                            }
-                        }
-                    }
-                }
-            }
-        )
-    }
-
     ThemedScreen {
-        BackHandler(enabled = showSongsView) {
-            if (!isEditSongsMode) showSongsView = false
-            isEditSongsMode = false
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                )
-                .padding(bottom = LocalDockPadding.current)
-        ) {
-            Crossfade(targetState = showSongsView, label = "vinylDetailsCrossfade") { isSongsView ->
-                if (isSongsView) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        VinylSongsView(
-                            vinylTitle = currentVinyl.title,
-                            sides = sides,
-                            sideSongsMap = sideSongsMap,
-                            favouriteIds = favouriteIds,
-                            isEditMode = isEditSongsMode,
-                            showOptionsMenu = showSongsOptionsMenu,
-                            onOptionsMenuChange = { showSongsOptionsMenu = it },
-                            onBack = { showSongsView = false; isEditSongsMode = false },
-                            onSongClick = { song -> selectedSongId = song.songId },
-                            onToggleEditMode = { isEditSongsMode = !isEditSongsMode },
-                            onRemoveSong = { sideId, songId -> libraryViewModel.editVinyl(vinylId) { it.withoutSong(sideId, songId) } },
-                            onReorderSong = { sideId, orderedIds -> libraryViewModel.editVinyl(vinylId) { it.withOrder(sideId, orderedIds) } },
-                            onAddSongs = { showAddSongsDialog = true },
-                            onManageSides = { showManageSidesDialog = true }
-                        )
-
-                        if (isEditSongsMode) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 56.dp),
-                                contentAlignment = Alignment.TopCenter
-                            ) {
-                                Surface(
-                                    onClick = { isEditSongsMode = false },
-                                    shape = RoundedCornerShape(50.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                    tonalElevation = 4.dp,
-                                    shadowElevation = 4.dp
-                                ) {
-                                    Text(
-                                        text = "Confirm",
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    VinylDetailsView(
-                        title = currentVinyl.title,
-                        artist = currentVinyl.artist,
-                        coverArtUri = currentVinyl.coverArtUri,
-                        sideCount = sides.size,
-                        songCount = totalSongCount,
-                        showOptionsMenu = showDetailsOptionsMenu,
-                        onOptionsMenuChange = { showDetailsOptionsMenu = it },
-                        onBack = { navController.navigateUp() },
-                        onPlay = { if (sides.isNotEmpty()) showSelectSidePlayDialog = true },
-                        onViewSongs = { showSongsView = true },
-                        onEditDetails = { showEditDetailsDialog = true },
-                        onDeleteVinyl = { showDeleteVinylDialog = true },
-                        actions = {
-                            val featured by libraryViewModel.featuredVinyl.collectAsState()
-                            FeatureVinylButton(currentVinyl, featured?.vinyl, onFeature = libraryViewModel::setFeaturedVinyl)
-                        }
-                    )
-                }
-            }
-        }
-
-        selectedSong?.let { song ->
-            SongSheet(
-                song = song,
-                playlist = orderedSongs,
-                source = QueueSource.vinyl(vinylId),
-                playbackViewModel = playbackViewModel,
-                libraryViewModel = libraryViewModel,
-                onDelete = { libraryViewModel.deleteSong(it) },
-                onDismiss = { selectedSongId = null },
-                onOpenPlayer = onOpenPlayer,
-                onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
+        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            VinylSongsView(
+                vinylTitle = currentVinyl.title,
+                sides = sides,
+                sideSongsMap = sideSongsMap,
+                showOptionsMenu = showSongsOptionsMenu,
+                onOptionsMenuChange = { showSongsOptionsMenu = it },
+                onBack = { navController.navigateUp() },
+                onEditDetails = { showEditDetailsDialog = true },
+                onRemoveSong = { sideId, songId -> libraryViewModel.editVinyl(vinylId) { it.withoutSong(sideId, songId) } },
+                onReorderSong = { sideId, orderedIds -> libraryViewModel.editVinyl(vinylId) { it.withOrder(sideId, orderedIds) } },
+                onAddSongs = { showAddSongsDialog = true },
+                onManageSides = { showManageSidesDialog = true }
             )
         }
     }

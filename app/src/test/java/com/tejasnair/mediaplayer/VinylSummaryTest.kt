@@ -3,6 +3,7 @@ package com.tejasnair.mediaplayer
 import com.tejasnair.mediaplayer.data.model.SideTrackInfo
 import com.tejasnair.mediaplayer.data.model.Vinyl
 import com.tejasnair.mediaplayer.data.model.summariseVinyls
+import com.tejasnair.mediaplayer.ui.screens.trackLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,5 +36,12 @@ class VinylSummaryTest {
         assertEquals("Side B", first.firstSide?.name)
         assertNull(second.firstSide)
         assertEquals(0L, second.durationMs)
+    }
+
+    @Test
+    fun tracks_areLabelledByTheirSide() {
+        assertEquals("A1", trackLabel(sideIndex = 0, trackIndex = 0))
+        assertEquals("C12", trackLabel(sideIndex = 2, trackIndex = 11))
+        assertEquals("4", trackLabel(sideIndex = 26, trackIndex = 3))
     }
 }

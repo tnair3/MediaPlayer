@@ -188,14 +188,13 @@ private fun PlaylistPage(
                     glowCovers = playlist.playlistArtUri?.let { listOf(it) } ?: summary.covers,
                     coverKey = playlistCoverKey(id),
                     listCorner = PlaylistRowCorner,
-                    coverSize = 236.dp,
                     buttons = {
                         CollectionButtons(
                             isPinned = isPinned,
                             onBack = { navController.navigateUp() },
                             onTogglePin = { libraryViewModel.togglePin(PinType.PLAYLIST, id) },
                             optionsLabel = "Playlist options",
-                            editButton = { EditButton(isEditing, onClick = ::toggleEditing) }
+                            moreButtons = { EditButton(isEditing, onClick = ::toggleEditing) }
                         ) { choose ->
                             StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") {
                                 choose { playbackViewModel.addAlbumToQueue(songs) }
@@ -225,8 +224,10 @@ private fun PlaylistPage(
                     titleField = if (!isEditing) null else {
                         { NameField(newName, onChange = { newName = it }) }
                     }
-                ) { modifier ->
-                    EditableCover(summary, isEditing, onClick = { coverPicker.launch("image/*") }, modifier)
+                ) { flight ->
+                    EditableCover(
+                        summary, isEditing, onClick = { coverPicker.launch("image/*") }, squareCover(flight, 236.dp)
+                    )
                 }
             }
 

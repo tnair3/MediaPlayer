@@ -226,6 +226,8 @@ class LibraryViewModel(
         viewModelScope.launch { vinylRepository.deleteVinyl(vinylId) }
     }
 
+    fun getSongsBySide(vinylId: String): Flow<Map<String, List<Song>>> = vinylRepository.getSongsBySide(vinylId)
+
     fun getSongsInVinylSide(vinylSideId: String): Flow<List<Song>> =
         vinylRepository.getSongsInVinylSide(vinylSideId)
 

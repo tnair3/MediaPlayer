@@ -22,14 +22,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tejasnair.mediaplayer.ui.navigation.BACK_DELAY_MILLIS
 
-// Opening an album or playlist moves its cover from the library to the top of its page, and closing
+// Opening an album, playlist or vinyl moves its cover from the library to the top of its page, and closing
 // it moves the cover back. The two covers are matched by their key.
 
 val AlbumGridCorner = 20.dp
 val PlaylistRowCorner = 16.dp
+val VinylSleeveCorner = 14.dp
+val VinylPageCorner = 18.dp
 
 fun albumCoverKey(name: String, artist: String) = "album/$name/$artist"
 fun playlistCoverKey(playlistId: String) = "playlist/$playlistId"
+fun vinylCoverKey(vinylId: String) = "vinyl/$vinylId"
 
 private const val FLIGHT_MILLIS = 440
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -45,10 +46,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.ui.components.CoverFlight
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.rememberCoverFlight
 import com.tejasnair.mediaplayer.ui.components.rememberCoverGlows
@@ -62,6 +65,7 @@ internal val PageCoverCorner = 32.dp
  * The top of an album's or playlist's page: its cover over a glow of the same colours, then its details.
  * [glowCovers] is one cover, or four for a glow from each corner. [titleField] replaces the title while editing.
  * The cover flies in from the one in the library with the same [coverKey], which has corners of [listCorner].
+ * Use [squareCover] on it, unless it has its own shape.
  */
 @Composable
 internal fun CollectionHeader(
@@ -72,13 +76,13 @@ internal fun CollectionHeader(
     coverKey: String,
     listCorner: Dp,
     buttons: @Composable () -> Unit,
-    coverSize: Dp = 262.dp,
+    coverCorner: Dp = PageCoverCorner,
     titleField: (@Composable () -> Unit)? = null,
-    cover: @Composable (Modifier) -> Unit
+    cover: @Composable ColumnScope.(CoverFlight) -> Unit
 ) {
     val background = MaterialTheme.colorScheme.background
     val glows = rememberCoverGlows(glowCovers)
-    val flight = rememberCoverFlight(coverKey, corner = PageCoverCorner, otherCorner = listCorner, isOpened = true)
+    val flight = rememberCoverFlight(coverKey, corner = coverCorner, otherCorner = listCorner, isOpened = true)
 
     Box(modifier = Modifier.fillMaxWidth()) {
         Box(
@@ -118,14 +122,7 @@ internal fun CollectionHeader(
 
         Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             buttons()
-            cover(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 14.dp)
-                    .then(flight.modifier)
-                    .size(coverSize)
-                    .clip(RoundedCornerShape(flight.corner))
-            )
+            cover(flight)
             if (titleField != null) {
                 titleField()
             } else {
@@ -156,6 +153,14 @@ internal fun CollectionHeader(
     }
 }
 
+/** Puts a square cover in the middle of the page. */
+internal fun ColumnScope.squareCover(flight: CoverFlight, size: Dp): Modifier = Modifier
+    .align(Alignment.CenterHorizontally)
+    .padding(top = 14.dp)
+    .then(flight.modifier)
+    .size(size)
+    .clip(RoundedCornerShape(flight.corner))
+
 /** The round buttons at the top of the page. Every item in [menu] closes it through its `choose`. */
 @Composable
 internal fun CollectionButtons(
@@ -163,7 +168,7 @@ internal fun CollectionButtons(
     onBack: () -> Unit,
     onTogglePin: () -> Unit,
     optionsLabel: String,
-    editButton: (@Composable () -> Unit)? = null,
+    moreButtons: @Composable () -> Unit = {},
     menu: @Composable (choose: (action: () -> Unit) -> Unit) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -182,7 +187,7 @@ internal fun CollectionButtons(
             onClick = onTogglePin,
             tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
         )
-        editButton?.invoke()
+        moreButtons()
         Box {
             HeaderButton(R.drawable.options, optionsLabel, onClick = { showMenu = true })
             DropdownMenu(
@@ -220,27 +225,24 @@ internal fun PlayAndShuffle(enabled: Boolean, onPlay: () -> Unit, onShuffle: () 
             .fillMaxWidth()
             .padding(top = 20.dp, bottom = 14.dp)
     ) {
+        BigButton(R.drawable.song_play, "Play", onPlay, Modifier.weight(1.3f), enabled)
         BigButton(
-            R.drawable.song_play, "Play", enabled, CircleShape,
-            colours.primary, colours.onPrimary, onPlay, Modifier.weight(1.3f)
-        )
-        BigButton(
-            R.drawable.song_shuffle, "Shuffle", enabled, RoundedCornerShape(20.dp),
-            colours.secondaryContainer, colours.onSecondaryContainer, onShuffle, Modifier.weight(1f)
+            R.drawable.song_shuffle, "Shuffle", onShuffle, Modifier.weight(1f), enabled, RoundedCornerShape(20.dp),
+            colours.secondaryContainer, colours.onSecondaryContainer
         )
     }
 }
 
 @Composable
-private fun BigButton(
+internal fun BigButton(
     iconRes: Int,
     label: String,
-    enabled: Boolean,
-    shape: Shape,
-    colour: Color,
-    onColour: Color,
     onClick: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = CircleShape,
+    colour: Color = MaterialTheme.colorScheme.primary,
+    onColour: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     Button(
         onClick = onClick,
@@ -251,6 +253,12 @@ private fun BigButton(
     ) {
         Icon(painterResource(iconRes), null, Modifier.size(19.dp))
         Spacer(Modifier.width(10.dp))
-        Text(text = label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

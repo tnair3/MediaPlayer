@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -40,14 +41,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.data.model.AppTheme
 import com.tejasnair.mediaplayer.data.model.SideSummary
 import com.tejasnair.mediaplayer.data.model.VinylSummary
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
+import com.tejasnair.mediaplayer.ui.components.VinylPageCorner
 import com.tejasnair.mediaplayer.ui.components.VinylSleeve
+import com.tejasnair.mediaplayer.ui.components.VinylSleeveCorner
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.formatLongTime
 import com.tejasnair.mediaplayer.ui.components.formatTime
+import com.tejasnair.mediaplayer.ui.components.rememberCoverFlight
+import com.tejasnair.mediaplayer.ui.components.vinylCoverKey
+import com.tejasnair.mediaplayer.ui.navigation.openVinyl
+import com.tejasnair.mediaplayer.ui.theme.LocalAppearance
+import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.theme.glowAndDots
+import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
 
 private const val MAX_FEATURED_SIDES = 4
 
@@ -63,7 +73,7 @@ fun VinylsTab(
 ) {
     val others = if (featured == null) vinyls else vinyls.filter { it.vinyl.vinylId != featured.vinyl.vinylId }
 
-    fun open(summary: VinylSummary) = navController.navigate("vinyl/${summary.vinyl.vinylId}")
+    fun open(summary: VinylSummary) = navController.openVinyl(summary.vinyl.vinylId)
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -74,11 +84,13 @@ fun VinylsTab(
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(headerHeight)) }
         if (featured != null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                FeaturedVinyl(
-                    summary = featured,
-                    onOpen = { open(featured) },
-                    onPlaySide = { side -> onPlaySide(featured.vinyl.vinylId, side.sideId) }
-                )
+                SongTheme(seed = rememberArtworkSeed(featured.vinyl.coverArtUri)) {
+                    FeaturedVinyl(
+                        summary = featured,
+                        onOpen = { open(featured) },
+                        onPlaySide = { side -> onPlaySide(featured.vinyl.vinylId, side.sideId) }
+                    )
+                }
             }
         }
         items(others) { summary -> VinylCell(summary, onClick = { open(summary) }) }
@@ -86,7 +98,16 @@ fun VinylsTab(
 }
 
 @Composable
+private fun rememberSleeveFlight(summary: VinylSummary) = rememberCoverFlight(
+    key = vinylCoverKey(summary.vinyl.vinylId),
+    corner = VinylSleeveCorner,
+    otherCorner = VinylPageCorner
+)
+
+@Composable
 private fun VinylCell(summary: VinylSummary, onClick: () -> Unit) {
+    val flight = rememberSleeveFlight(summary)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -97,7 +118,8 @@ private fun VinylCell(summary: VinylSummary, onClick: () -> Unit) {
         VinylSleeve(
             cover = summary.vinyl.coverArtUri,
             discShowing = 0.32f,
-            corner = 12.dp,
+            corner = flight.corner,
+            flight = flight.modifier,
             modifier = Modifier.fillMaxWidth()
         )
         Text(
@@ -124,13 +146,16 @@ private fun FeaturedVinyl(summary: VinylSummary, onOpen: () -> Unit, onPlaySide:
     val colours = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
     val firstSide = summary.firstSide
+    val flight = rememberSleeveFlight(summary)
+    // The Black theme keeps its cards plain
+    val glow = if (LocalAppearance.current.theme == AppTheme.BLACK) colours.surfaceContainer else colours.primaryContainer
 
     Column(
         modifier = Modifier
             .padding(bottom = 14.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(colours.surfaceContainer)
+            .background(Brush.linearGradient(0f to glow, 0.7f to colours.surfaceContainer))
             .glowAndDots(colours.primary, showGlow = false)
             .border(1.dp, colours.outlineVariant, shape)
             .clickable(onClickLabel = "Open vinyl", onClick = onOpen)
@@ -139,7 +164,8 @@ private fun FeaturedVinyl(summary: VinylSummary, onOpen: () -> Unit, onPlaySide:
         VinylSleeve(
             cover = summary.vinyl.coverArtUri,
             discShowing = 0.46f,
-            corner = 14.dp,
+            corner = flight.corner,
+            flight = flight.modifier,
             modifier = Modifier
                 .widthIn(max = 257.dp)
                 .fillMaxWidth()

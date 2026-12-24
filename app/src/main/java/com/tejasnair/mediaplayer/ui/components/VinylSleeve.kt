@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,14 +31,26 @@ private val GrooveGrey = Color(0xFF343238)
 /**
  * A cover with its record sticking out of the right side. [discShowing] is how much of it can be
  * seen, compared to the width of the cover. The size comes from the width given in [modifier].
+ * [flight] is from a [CoverFlight]. The record slides in or out on the way if the two sleeves differ.
  */
 @Composable
-fun VinylSleeve(cover: String?, discShowing: Float, corner: Dp, modifier: Modifier = Modifier) {
+fun VinylSleeve(
+    cover: String?,
+    discShowing: Float,
+    corner: Dp,
+    modifier: Modifier = Modifier,
+    flight: Modifier = Modifier
+) {
     val label = Color(rememberArtworkSeed(cover))
     val hole = MaterialTheme.colorScheme.background
     val shape = RoundedCornerShape(corner)
 
-    Box(modifier = modifier.aspectRatio(1f + discShowing)) {
+    Box(
+        modifier = modifier
+            .aspectRatio(1f + discShowing)
+            .then(flight)
+            .fillMaxSize()
+    ) {
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -61,9 +72,7 @@ fun VinylSleeve(cover: String?, discShowing: Float, corner: Dp, modifier: Modifi
                     painter = painterResource(R.drawable.vinyl_placeholder),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(36.dp)
+                    modifier = Modifier.fillMaxSize(0.35f)
                 )
             } else {
                 AsyncImage(

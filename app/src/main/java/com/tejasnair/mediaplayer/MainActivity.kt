@@ -65,6 +65,8 @@ import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.navigation.ALBUM_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.VINYL_EDITOR_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.VINYL_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.backEnter
 import com.tejasnair.mediaplayer.ui.navigation.backExit
 import com.tejasnair.mediaplayer.ui.navigation.openEnter
@@ -212,17 +214,20 @@ class MainActivity : ComponentActivity() {
                             composable("upload") { UploadScreen(navController, uploadViewModel) }
                             composable("favourites") { FavouritesScreen(libraryViewModel, playbackViewModel, navController, tabRetaps, openPlayer) }
                             composable(
-                                route = "vinyl/{vinylId}",
-                                arguments = listOf(navArgument(name = "vinylId") { type = NavType.StringType })
+                                route = VINYL_ROUTE,
+                                arguments = listOf(navArgument("vinylId") { type = NavType.StringType })
                             ) { backStackEntry ->
                                 val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
-                                VinylDetailsScreen(
-                                    vinylId = vinylId,
-                                    libraryViewModel = libraryViewModel,
-                                    playbackViewModel = playbackViewModel,
-                                    navController = navController,
-                                    onOpenPlayer = openPlayer
-                                )
+                                CoverFlightPage {
+                                    VinylScreen(vinylId, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                }
+                            }
+                            composable(
+                                route = VINYL_EDITOR_ROUTE,
+                                arguments = listOf(navArgument("vinylId") { type = NavType.StringType })
+                            ) { backStackEntry ->
+                                val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
+                                VinylDetailsScreen(vinylId, libraryViewModel, navController)
                             }
                             composable(
                                 route = ALBUM_ROUTE,

@@ -17,9 +17,11 @@ enum class BottomTab(val route: String, val label: String, val iconRes: Int) {
 const val ALBUM_ROUTE = "album/{albumName}/{albumArtist}"
 const val PLAYLIST_ROUTE = "playlist/{playlistId}"
 const val PLAYLIST_PICKER_ROUTE = "playlist/{playlistId}/add"
+const val VINYL_ROUTE = "vinyl/{vinylId}"
+const val VINYL_EDITOR_ROUTE = "vinyl/{vinylId}/edit"
 
 /** Pages with their own controls at the bottom, or nothing to do with playback. */
-private val routesWithoutDock = setOf("settings", "upload", PLAYLIST_PICKER_ROUTE)
+private val routesWithoutDock = setOf("settings", "upload", PLAYLIST_PICKER_ROUTE, VINYL_EDITOR_ROUTE)
 
 fun showsDock(route: String?): Boolean = route != null && route !in routesWithoutDock
 
@@ -47,4 +49,12 @@ fun NavController.openAlbum(name: String, artist: String) {
 /** Opens the list of songs to add to a playlist. */
 fun NavController.openPlaylistPicker(playlistId: String) {
     navigate("playlist/$playlistId/add") { launchSingleTop = true }
+}
+
+fun NavController.openVinyl(vinylId: String) {
+    navigate("vinyl/$vinylId") { launchSingleTop = true }
+}
+
+fun NavController.openVinylEditor(vinylId: String) {
+    navigate("vinyl/$vinylId/edit") { launchSingleTop = true }
 }

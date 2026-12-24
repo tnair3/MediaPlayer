@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -68,6 +69,10 @@ class VinylRepository(
 
     suspend fun clearVinylProgress(vinylId: String) =
         vinylDao.updateVinylProgress(vinylId, sideId = null, songId = null, positionMs = 0L)
+
+    /** Each side's songs by the side's ID. Sides without songs are left out. */
+    fun getSongsBySide(vinylId: String): Flow<Map<String, List<Song>>> =
+        vinylDao.getSongsWithSides(vinylId).map { songs -> songs.groupBy({ it.vinylSideId }, { it.song }) }
 
     fun getSongsInVinylSide(vinylSideId: String): Flow<List<Song>> = vinylDao.getSongsInVinylSide(vinylSideId)
 

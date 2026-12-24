@@ -38,6 +38,7 @@ import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.headerScroll
 import com.tejasnair.mediaplayer.ui.components.isPageArriving
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
+import com.tejasnair.mediaplayer.ui.navigation.openVinyl
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -115,7 +116,7 @@ fun LibraryScreen(
                     )
                     libraryViewModel.saveVinyl(draft)
                     showCreateVinylDialog = false
-                    navController.navigate("vinyl/${draft.vinylId}")
+                    navController.openVinyl(draft.vinylId)
                 }
             }
         )

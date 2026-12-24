@@ -1,5 +1,7 @@
 package com.tejasnair.mediaplayer.data.model
 
+import androidx.room.Embedded
+
 /** A vinyl with what the library shows of it. */
 data class VinylSummary(
     val vinyl: Vinyl,
@@ -26,6 +28,12 @@ data class SideTrackInfo(
     val vinylSideId: String,
     val sideName: String,
     val duration: Long?
+)
+
+/** A song together with the side it is on. */
+data class SideSong(
+    @Embedded val song: Song,
+    val vinylSideId: String
 )
 
 /** Puts each vinyl together with its [tracks], which should be in the order they are played. */
