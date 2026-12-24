@@ -31,13 +31,11 @@ import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.FullVinylRecord
-import com.tejasnair.mediaplayer.data.model.Vinyl
-import com.tejasnair.mediaplayer.data.model.VinylSide
+import com.tejasnair.mediaplayer.data.model.VinylDraft
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.UUID
 
 /** The library's vinyls tab. */
 @Composable
@@ -165,23 +163,15 @@ fun VinylsTab(
             onDismiss = { showCreateDialog = false },
             onCreateRequested = { title, artist, imageUri ->
                 coroutineScope.launch {
-                    val newVinylId = UUID.randomUUID().toString()
-                    var savedArtPath: String? = null
-
-                    imageUri?.let { uri -> savedArtPath = libraryViewModel.copyVinylImageToInternalStorage(uri = uri, vinylId = newVinylId) }
-
-                    val newVinyl = Vinyl(
-                        vinylId = newVinylId,
-                        title = title,
-                        artist = artist.ifBlank { null },
-                        coverArtUri = savedArtPath
+                    val draft = VinylDraft(
+                        title = title.trim(),
+                        artist = artist.trim().ifEmpty { null },
+                        cover = imageUri?.toString()
                     )
-
-                    libraryViewModel.createVinyl(vinyl = newVinyl)
-                    libraryViewModel.createVinylSide(side = VinylSide(vinylId = newVinylId, position = 1, sideName = "Side A"))
+                    libraryViewModel.saveVinyl(draft)
 
                     showCreateDialog = false
-                    navController.navigate(route = "vinyl/$newVinylId")
+                    navController.navigate(route = "vinyl/${draft.vinylId}")
                 }
             }
         )

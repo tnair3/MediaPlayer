@@ -49,7 +49,6 @@ import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -61,7 +60,6 @@ fun VinylDetailsScreen(
     onOpenPlayer: () -> Unit
 ) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
 
     val record by libraryViewModel.getFullVinylRecordById(vinylId).collectAsState(initial = null)
     val vinyl by remember(record) { derivedStateOf { record?.vinyl } }
@@ -136,14 +134,11 @@ fun VinylDetailsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        libraryViewModel.updateVinylDetails(
-                            vinylId = vinylId,
-                            title = editTitle.trim(),
-                            artist = editArtist.trim().ifBlank { null }
-                        )
-                        editCoverUri?.let { uri ->
-                            val savedPath = libraryViewModel.copyVinylImageToInternalStorage(uri, vinylId)
-                            libraryViewModel.updateVinylCoverArt(vinylId, savedPath)
+                        val title = editTitle.trim()
+                        val artist = editArtist.trim().ifEmpty { null }
+                        val cover = editCoverUri?.toString()
+                        libraryViewModel.editVinyl(vinylId) {
+                            it.copy(title = title, artist = artist, cover = cover ?: it.cover)
                         }
                         showEditDetailsDialog = false
                     },
@@ -225,12 +220,8 @@ fun VinylDetailsScreen(
                 .heightIn(max = 650.dp),
             confirmButton = {
                 TextButton(onClick = {
-                    sides.forEach { side ->
-                        val newName = renameDrafts[side.vinylSideId]?.trim().orEmpty()
-                        if (newName.isNotBlank() && newName != side.sideName) {
-                            libraryViewModel.updateVinylSideName(side.vinylSideId, newName)
-                        }
-                    }
+                    val names = renameDrafts.toMap()
+                    libraryViewModel.editVinyl(vinylId) { it.withSideNames(names) }
                     showManageSidesDialog = false
                 }) { Text(text = "Done") }
             },
@@ -276,20 +267,8 @@ fun VinylDetailsScreen(
 
                     TextButton(
                         onClick = {
-                            coroutineScope.launch {
-                                sides.forEach { side ->
-                                    val newName = renameDrafts[side.vinylSideId]?.trim().orEmpty()
-                                    if (newName.isNotBlank() && newName != side.sideName) {
-                                        libraryViewModel.updateVinylSideName(side.vinylSideId, newName)
-                                    }
-                                }
-
-                                val nextPosition = (sides.maxOfOrNull { it.position } ?: 0) + 1
-                                val nextLetter = ('A' + sides.size)
-                                libraryViewModel.createVinylSide(
-                                    VinylSide(vinylId = vinylId, position = nextPosition, sideName = "Side $nextLetter")
-                                )
-                            }
+                            val names = renameDrafts.toMap()
+                            libraryViewModel.editVinyl(vinylId) { it.withSideNames(names).withNewSide() }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -313,7 +292,7 @@ fun VinylDetailsScreen(
                 primaryText = "Delete ${side.sideName}",
                 secondaryText = "Are you sure you want to delete \"${side.sideName}\"? Its songs will be removed from the vinyl. This cannot be undone.",
                 onConfirm = {
-                    libraryViewModel.deleteVinylSide(side.vinylSideId)
+                    libraryViewModel.editVinyl(vinylId) { it.withoutSide(side.vinylSideId) }
                     sideToDelete = null
                 },
                 onDismiss = { sideToDelete = null }
@@ -347,12 +326,8 @@ fun VinylDetailsScreen(
                     onClick = {
                         val targetSideId = selectedSideId
                         if (targetSideId != null && songsSelectedForAdd.isNotEmpty()) {
-                            val startPosition = sideSongsMap[targetSideId]?.size ?: 0
-                            libraryViewModel.addSongsToVinylSide(
-                                songIds = songsSelectedForAdd.toList(),
-                                vinylSideId = targetSideId,
-                                startPosition = startPosition
-                            )
+                            val songIds = songsSelectedForAdd.toList()
+                            libraryViewModel.editVinyl(vinylId) { it.withSongs(targetSideId, songIds) }
                         }
                         showAddSongsDialog = false
                     },
@@ -567,8 +542,8 @@ fun VinylDetailsScreen(
                             onBack = { showSongsView = false; isEditSongsMode = false },
                             onSongClick = { song -> selectedSongId = song.songId },
                             onToggleEditMode = { isEditSongsMode = !isEditSongsMode },
-                            onRemoveSong = { sideId, songId -> libraryViewModel.removeSongFromVinylSide(sideId, songId) },
-                            onReorderSong = { sideId, orderedIds -> libraryViewModel.reorderVinylSide(sideId, orderedIds) },
+                            onRemoveSong = { sideId, songId -> libraryViewModel.editVinyl(vinylId) { it.withoutSong(sideId, songId) } },
+                            onReorderSong = { sideId, orderedIds -> libraryViewModel.editVinyl(vinylId) { it.withOrder(sideId, orderedIds) } },
                             onAddSongs = { showAddSongsDialog = true },
                             onManageSides = { showManageSidesDialog = true }
                         )

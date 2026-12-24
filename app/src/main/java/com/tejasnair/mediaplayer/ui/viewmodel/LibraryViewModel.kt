@@ -17,8 +17,7 @@ import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.SongToPlaylist
-import com.tejasnair.mediaplayer.data.model.Vinyl
-import com.tejasnair.mediaplayer.data.model.VinylSide
+import com.tejasnair.mediaplayer.data.model.VinylDraft
 import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
@@ -202,64 +201,19 @@ class LibraryViewModel(
     fun getFullVinylRecordById(vinylId: String): Flow<FullVinylRecord?> =
         vinylRepository.getFullVinylRecordById(vinylId)
 
-    suspend fun createVinyl(vinyl: Vinyl) {
-        vinylRepository.createVinyl(vinyl)
-    }
+    suspend fun saveVinyl(draft: VinylDraft) = vinylRepository.saveVinyl(draft)
 
-    suspend fun createVinylSide(side: VinylSide) {
-        vinylRepository.createVinylSide(side)
+    /** Makes one or more changes to a vinyl and saves them together. */
+    fun editVinyl(vinylId: String, change: (VinylDraft) -> VinylDraft) {
+        viewModelScope.launch { vinylRepository.editVinyl(vinylId, change) }
     }
 
     fun deleteVinyl(vinylId: String) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.deleteVinyl(vinylId) }
-    }
-
-    fun updateVinylDetails(vinylId: String, title: String, artist: String?) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.updateVinylDetails(vinylId, title, artist) }
-    }
-
-    fun updateVinylCoverArt(vinylId: String, coverArtUri: String?) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.updateVinylCoverArt(vinylId, coverArtUri) }
-    }
-
-    fun updateVinylSideName(vinylSideId: String, newName: String) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.updateVinylSideName(vinylSideId, newName) }
-    }
-
-    fun deleteVinylSide(vinylSideId: String) {
-        viewModelScope.launch(Dispatchers.IO) { vinylRepository.deleteVinylSide(vinylSideId) }
-    }
-
-    fun addSongToVinylSide(songId: String, vinylSideId: String, trackPosition: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.addSongToVinylSide(songId, vinylSideId, trackPosition)
-        }
-    }
-
-    fun addSongsToVinylSide(songIds: List<String>, vinylSideId: String, startPosition: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.addSongsToVinylSide(songIds, vinylSideId, startPosition)
-        }
-    }
-
-    fun removeSongFromVinylSide(vinylSideId: String, songId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.removeSongFromVinylSide(vinylSideId, songId)
-        }
-    }
-
-    fun reorderVinylSide(vinylSideId: String, orderedSongIds: List<String>) {
-        viewModelScope.launch(Dispatchers.IO) {
-            vinylRepository.reorderVinylSide(vinylSideId, orderedSongIds)
-        }
+        viewModelScope.launch { vinylRepository.deleteVinyl(vinylId) }
     }
 
     fun getSongsInVinylSide(vinylSideId: String): Flow<List<Song>> =
         vinylRepository.getSongsInVinylSide(vinylSideId)
-
-    fun copyVinylImageToInternalStorage(uri: android.net.Uri, vinylId: String): String? {
-        return vinylRepository.copyVinylImageToInternalStorage(uri, vinylId)
-    }
 
     // --- LIBRARY MANAGEMENT ---
 
