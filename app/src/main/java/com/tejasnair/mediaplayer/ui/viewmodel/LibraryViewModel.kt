@@ -18,8 +18,10 @@ import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.SongToPlaylist
 import com.tejasnair.mediaplayer.data.model.VinylDraft
+import com.tejasnair.mediaplayer.data.model.VinylSummary
 import com.tejasnair.mediaplayer.data.repository.PinRepository
 import com.tejasnair.mediaplayer.data.repository.PlaylistRepository
+import com.tejasnair.mediaplayer.data.repository.SettingsRepository
 import com.tejasnair.mediaplayer.data.repository.SongRepository
 import com.tejasnair.mediaplayer.data.repository.VinylRepository
 import com.tejasnair.mediaplayer.ui.components.LibrarySort
@@ -66,8 +68,15 @@ class LibraryViewModel(
     val playlistSummaries: StateFlow<List<PlaylistSummary>> = playlistRepository.summaries
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val allVinyls: StateFlow<List<FullVinylRecord>> = vinylRepository.allVinyls
+    val vinylSummaries: StateFlow<List<VinylSummary>> = vinylRepository.summaries
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val settings = SettingsRepository(application)
+
+    /** Null when no vinyl is featured, or when the one that was has been deleted. */
+    val featuredVinyl: StateFlow<VinylSummary?> =
+        combine(vinylSummaries, settings.featuredVinylId) { vinyls, id -> vinyls.find { it.vinyl.vinylId == id } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // --- LIBRARY TABS ---
 
@@ -93,8 +102,8 @@ class LibraryViewModel(
             shownPlaylists(playlists, search, sort)
         }.inBackground()
 
-    val shownVinyls: StateFlow<List<FullVinylRecord>> =
-        combine(allVinyls, snapshotFlow { librarySearch }) { vinyls, search ->
+    val shownVinyls: StateFlow<List<VinylSummary>> =
+        combine(vinylSummaries, snapshotFlow { librarySearch }) { vinyls, search ->
             shownVinyls(vinyls, search)
         }.inBackground()
 
@@ -206,6 +215,11 @@ class LibraryViewModel(
     /** Makes one or more changes to a vinyl and saves them together. */
     fun editVinyl(vinylId: String, change: (VinylDraft) -> VinylDraft) {
         viewModelScope.launch { vinylRepository.editVinyl(vinylId, change) }
+    }
+
+    /** Features a vinyl in place of any other, or none of them when [vinylId] is null. */
+    fun setFeaturedVinyl(vinylId: String?) {
+        viewModelScope.launch { settings.setFeaturedVinyl(vinylId) }
     }
 
     fun deleteVinyl(vinylId: String) {

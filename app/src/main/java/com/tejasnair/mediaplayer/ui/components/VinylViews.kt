@@ -55,7 +55,8 @@ fun VinylDetailsView(
     onPlay: () -> Unit,
     onViewSongs: () -> Unit,
     onEditDetails: () -> Unit,
-    onDeleteVinyl: () -> Unit
+    onDeleteVinyl: () -> Unit,
+    actions: @Composable () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -72,6 +73,7 @@ fun VinylDetailsView(
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
+            actions()
             Box {
                 IconButton(onClick = { onOptionsMenuChange(true) }) {
                     Icon(

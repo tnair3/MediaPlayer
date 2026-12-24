@@ -35,6 +35,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.VinylSide
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
+import com.tejasnair.mediaplayer.ui.components.FeatureVinylButton
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.StyledButton
 import com.tejasnair.mediaplayer.ui.components.SongSheet
@@ -586,7 +587,11 @@ fun VinylDetailsScreen(
                         onPlay = { if (sides.isNotEmpty()) showSelectSidePlayDialog = true },
                         onViewSongs = { showSongsView = true },
                         onEditDetails = { showEditDetailsDialog = true },
-                        onDeleteVinyl = { showDeleteVinylDialog = true }
+                        onDeleteVinyl = { showDeleteVinylDialog = true },
+                        actions = {
+                            val featured by libraryViewModel.featuredVinyl.collectAsState()
+                            FeatureVinylButton(currentVinyl, featured?.vinyl, onFeature = libraryViewModel::setFeaturedVinyl)
+                        }
                     )
                 }
             }

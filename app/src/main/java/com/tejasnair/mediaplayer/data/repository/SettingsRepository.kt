@@ -20,6 +20,7 @@ class SettingsRepository(private val context: Context) {
         val APP_COLOURS = stringPreferencesKey("app_colours")
         val PLAYER_COLOURS = stringPreferencesKey("player_colours")
         val THEME = stringPreferencesKey("theme")
+        val FEATURED_VINYL = stringPreferencesKey("featured_vinyl")
     }
 
     val appearance: Flow<Appearance> = context.dataStore.data.map { preferences ->
@@ -29,6 +30,16 @@ class SettingsRepository(private val context: Context) {
             playerColours = savedEnum(preferences[PreferencesKeys.PLAYER_COLOURS], defaults.playerColours),
             theme = savedEnum(preferences[PreferencesKeys.THEME], defaults.theme)
         )
+    }
+
+    /** The ID of the vinyl at the top of the library's vinyls, which may have been deleted since. */
+    val featuredVinylId: Flow<String?> = context.dataStore.data.map { it[PreferencesKeys.FEATURED_VINYL] }
+
+    suspend fun setFeaturedVinyl(vinylId: String?) {
+        context.dataStore.edit {
+            if (vinylId == null) it.remove(PreferencesKeys.FEATURED_VINYL)
+            else it[PreferencesKeys.FEATURED_VINYL] = vinylId
+        }
     }
 
     suspend fun setAppColours(value: AppColours) {

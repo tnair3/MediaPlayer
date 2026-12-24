@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.data.model.VinylDraft
 import com.tejasnair.mediaplayer.ui.components.ActionPill
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.FilterRow
@@ -44,6 +45,7 @@ import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val songSorts = listOf(SortOption.SongName, SortOption.SongAlbum, SortOption.SongArtist, SortOption.SongYear)
@@ -60,7 +62,7 @@ fun LibraryScreen(
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
     val playlists by libraryViewModel.playlistSummaries.collectAsState()
-    val vinyls by libraryViewModel.allVinyls.collectAsState()
+    val vinyls by libraryViewModel.vinylSummaries.collectAsState()
     val isEmpty = songs.isEmpty() && playlists.isEmpty() && vinyls.isEmpty()
 
     val options = listOf("Songs", "Albums", "Playlists", "Vinyls")
@@ -80,6 +82,7 @@ fun LibraryScreen(
     var showSearch by rememberSaveable { mutableStateOf(false) }
     val searchQuery = libraryViewModel.librarySearch
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+    var showCreateVinylDialog by remember { mutableStateOf(false) }
 
     // The page being moved to, so the title does not flick through the tabs in between
     val currentPage = pagerState.targetPage
@@ -88,6 +91,7 @@ fun LibraryScreen(
     val filteredAlbums by libraryViewModel.shownAlbums.collectAsState()
     val filteredPlaylists by libraryViewModel.shownPlaylists.collectAsState()
     val filteredVinyls by libraryViewModel.shownVinyls.collectAsState()
+    val featuredVinyl by libraryViewModel.featuredVinyl.collectAsState()
 
     if (showCreatePlaylistDialog) {
         NewPlaylistDialog(
@@ -99,12 +103,39 @@ fun LibraryScreen(
         )
     }
 
+    if (showCreateVinylDialog) {
+        CreateVinylDialog(
+            onDismiss = { showCreateVinylDialog = false },
+            onCreateRequested = { title, artist, cover ->
+                coroutineScope.launch {
+                    val draft = VinylDraft(
+                        title = title.trim(),
+                        artist = artist.trim().ifEmpty { null },
+                        cover = cover?.toString()
+                    )
+                    libraryViewModel.saveVinyl(draft)
+                    showCreateVinylDialog = false
+                    navController.navigate("vinyl/${draft.vinylId}")
+                }
+            }
+        )
+    }
+
+    fun playSide(vinylId: String, sideId: String) {
+        coroutineScope.launch {
+            val side = libraryViewModel.getSongsInVinylSide(sideId).first()
+            val firstSong = side.firstOrNull() ?: return@launch
+            playbackViewModel.playSong(firstSong, side, source = QueueSource.vinyl(vinylId))
+            onOpenPlayer()
+        }
+    }
+
     fun headerScroll(): Int = pagerState.headerScroll { page ->
         when (page) {
             0 -> if (filteredSongs.isEmpty()) 0 else songsState.headerScroll(headerHeightPx)
             1 -> if (filteredAlbums.isEmpty()) 0 else albumsState.headerScroll(headerHeightPx)
             2 -> if (filteredPlaylists.isEmpty()) 0 else playlistsState.headerScroll(headerHeightPx)
-            else -> vinylsState.headerScroll(headerHeightPx)
+            else -> if (filteredVinyls.isEmpty()) 0 else vinylsState.headerScroll(headerHeightPx)
         }
     }
 
@@ -167,7 +198,21 @@ fun LibraryScreen(
                                     PlaylistsTab(filteredPlaylists, playlistsState, headerHeight, navController)
                                 }
                             }
-                            3 -> VinylsTab(filteredVinyls, vinylsState, headerHeight, navController, libraryViewModel)
+                            3 -> {
+                                if (filteredVinyls.isEmpty()) {
+                                    EmptyTab("vinyls", searchQuery, headerHeight, hint = "Make one with Press a record")
+                                } else {
+                                    VinylsTab(
+                                        vinyls = filteredVinyls,
+                                        // A search shows its results as equals
+                                        featured = featuredVinyl.takeIf { searchQuery.isBlank() },
+                                        gridState = vinylsState,
+                                        headerHeight = headerHeight,
+                                        navController = navController,
+                                        onPlaySide = ::playSide
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -249,6 +294,11 @@ fun LibraryScreen(
                                 )
                                 SortPill(libraryViewModel.playlistSort, playlistSorts, onSort = { libraryViewModel.playlistSort = it })
                             }
+                            3 -> ActionPill(
+                                iconRes = R.drawable.add,
+                                label = "Press a record",
+                                onClick = { showCreateVinylDialog = true }
+                            )
                         }
                     }
                 }

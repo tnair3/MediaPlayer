@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import com.tejasnair.mediaplayer.data.model.FullVinylRecord
+import com.tejasnair.mediaplayer.data.model.SideTrackInfo
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.SongToVinylSide
 import com.tejasnair.mediaplayer.data.model.Vinyl
@@ -66,9 +67,18 @@ interface VinylDao {
     @Query("SELECT * FROM vinyls WHERE vinylId = :vinylId")
     fun getFullVinylRecordById(vinylId: String): Flow<FullVinylRecord?>
 
-    @Transaction
     @Query("SELECT * FROM vinyls ORDER BY dateCreated DESC")
-    fun getAllFullVinylRecords(): Flow<List<FullVinylRecord>>
+    fun getAllVinyls(): Flow<List<Vinyl>>
+
+    // Left joins, so sides without songs are still there
+    @Query("""
+        SELECT vinylSides.vinylId, vinylSides.vinylSideId, vinylSides.sideName, songs.duration
+        FROM vinylSides
+        LEFT JOIN songToVinylSide ON songToVinylSide.vinylSideId = vinylSides.vinylSideId
+        LEFT JOIN songs ON songs.songId = songToVinylSide.songId
+        ORDER BY vinylSides.vinylId, vinylSides.position, songToVinylSide.trackPosition
+    """)
+    fun getAllSideTracks(): Flow<List<SideTrackInfo>>
 
     @Query("DELETE FROM vinyls WHERE vinylId = :vinylId")
     suspend fun deleteVinylById(vinylId: String)

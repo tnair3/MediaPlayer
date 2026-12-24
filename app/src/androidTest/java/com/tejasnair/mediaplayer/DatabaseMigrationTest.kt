@@ -54,9 +54,9 @@ class DatabaseMigrationTest {
         assertEquals(listOf("1"), songs.filter { it.isFavourite }.map { it.songId })
         assertEquals(2, database.playlistDao().getAllPlaylists().first().size)
 
-        val record = database.vinylDao().getAllFullVinylRecords().first().single()
-        assertEquals("Record", record.vinyl.title)
-        assertNull(record.vinyl.lastSideId)
+        val vinyl = database.vinylDao().getAllVinyls().first().single()
+        assertEquals("Record", vinyl.title)
+        assertNull(vinyl.lastSideId)
         assertEquals(listOf("2", "1"), database.vinylDao().getSongsInVinylSide("s1").first().map { it.songId })
     }
 

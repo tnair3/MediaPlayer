@@ -1,9 +1,9 @@
 package com.tejasnair.mediaplayer.ui.viewmodel
 
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
-import com.tejasnair.mediaplayer.data.model.FullVinylRecord
 import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.model.VinylSummary
 import com.tejasnair.mediaplayer.ui.components.LibrarySort
 import com.tejasnair.mediaplayer.ui.components.SortOption
 
@@ -38,7 +38,7 @@ internal fun shownPlaylists(
     return if (sort.ascending) found.sortedBy { it.songCount } else found.sortedByDescending { it.songCount }
 }
 
-internal fun shownVinyls(vinyls: List<FullVinylRecord>, search: String): List<FullVinylRecord> =
+internal fun shownVinyls(vinyls: List<VinylSummary>, search: String): List<VinylSummary> =
     vinyls.filter { matches(search, it.vinyl.title, it.vinyl.artist.orEmpty()) }
 
 private fun matches(search: String, vararg texts: String) =

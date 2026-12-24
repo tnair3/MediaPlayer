@@ -8,6 +8,8 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -16,13 +18,17 @@ import com.tejasnair.mediaplayer.data.local.files.CoverGlow
 import com.tejasnair.mediaplayer.data.model.FullVinylRecord
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.VinylDraft
+import com.tejasnair.mediaplayer.data.model.VinylSummary
+import com.tejasnair.mediaplayer.data.model.summariseVinyls
 
 class VinylRepository(
     private val vinylDao: VinylDao,
     private val context: Context
 ) {
 
-    val allVinyls: Flow<List<FullVinylRecord>> = vinylDao.getAllFullVinylRecords()
+    val summaries: Flow<List<VinylSummary>> =
+        combine(vinylDao.getAllVinyls(), vinylDao.getAllSideTracks(), ::summariseVinyls)
+            .flowOn(Dispatchers.Default)
 
     fun getFullVinylRecordById(vinylId: String): Flow<FullVinylRecord?> = vinylDao.getFullVinylRecordById(vinylId)
 
