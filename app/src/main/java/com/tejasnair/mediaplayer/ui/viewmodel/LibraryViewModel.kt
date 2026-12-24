@@ -11,7 +11,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tejasnair.mediaplayer.data.model.AlbumSummary
-import com.tejasnair.mediaplayer.data.model.FullVinylRecord
 import com.tejasnair.mediaplayer.data.model.PinType
 import com.tejasnair.mediaplayer.data.model.Playlist
 import com.tejasnair.mediaplayer.data.model.PlaylistSummary
@@ -207,14 +206,14 @@ class LibraryViewModel(
 
     // --- VINYLS ---
 
-    fun getFullVinylRecordById(vinylId: String): Flow<FullVinylRecord?> =
-        vinylRepository.getFullVinylRecordById(vinylId)
+    suspend fun getVinylDraft(vinylId: String): VinylDraft? = vinylRepository.getDraft(vinylId)
 
-    suspend fun saveVinyl(draft: VinylDraft) = vinylRepository.saveVinyl(draft)
-
-    /** Makes one or more changes to a vinyl and saves them together. */
-    fun editVinyl(vinylId: String, change: (VinylDraft) -> VinylDraft) {
-        viewModelScope.launch { vinylRepository.editVinyl(vinylId, change) }
+    /** Saves a new or edited vinyl, even if its page is closed before that is done. */
+    fun saveVinyl(draft: VinylDraft, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            vinylRepository.saveVinyl(draft)
+            onSaved()
+        }
     }
 
     /** Features a vinyl in place of any other, or none of them when [vinylId] is null. */

@@ -35,15 +35,12 @@ internal enum class PageMove {
 
 internal fun pageMove(from: String?, to: String?): PageMove = when {
     BottomTab.fromRoute(from) != null && BottomTab.fromRoute(to) != null -> PageMove.TAB
-    from in editRoutes || to in editRoutes -> PageMove.SLIDE
+    from == PLAYLIST_PICKER_ROUTE || to == PLAYLIST_PICKER_ROUTE -> PageMove.SLIDE
     from in coverRoutes || to in coverRoutes -> PageMove.COVER
     else -> PageMove.SLIDE
 }
 
-private val coverRoutes = setOf(ALBUM_ROUTE, PLAYLIST_ROUTE, VINYL_ROUTE)
-
-/** Opened from an album, playlist or vinyl, so its cover stays put. */
-private val editRoutes = setOf(PLAYLIST_PICKER_ROUTE, VINYL_EDITOR_ROUTE)
+private val coverRoutes = setOf(ALBUM_ROUTE, PLAYLIST_ROUTE, VINYL_ROUTE, VINYL_EDITOR_ROUTE)
 
 /** 1 when moving to a tab further right in the bottom bar, or -1 for one further left. */
 internal fun tabDirection(from: String?, to: String?): Int {

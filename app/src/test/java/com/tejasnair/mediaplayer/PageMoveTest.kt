@@ -1,6 +1,7 @@
 package com.tejasnair.mediaplayer
 
 import com.tejasnair.mediaplayer.ui.navigation.ALBUM_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.NEW_VINYL_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PageMove
@@ -27,12 +28,13 @@ class PageMoveTest {
         assertEquals(PageMove.COVER, pageMove(PLAYLIST_ROUTE, "library"))
         assertEquals(PageMove.COVER, pageMove("favourites", ALBUM_ROUTE))
         assertEquals(PageMove.COVER, pageMove("library", VINYL_ROUTE))
+        assertEquals(PageMove.COVER, pageMove("library", VINYL_EDITOR_ROUTE))
     }
 
     @Test
     fun otherPages_slide() {
         assertEquals(PageMove.SLIDE, pageMove(PLAYLIST_ROUTE, PLAYLIST_PICKER_ROUTE))
         assertEquals(PageMove.SLIDE, pageMove("home", "settings"))
-        assertEquals(PageMove.SLIDE, pageMove(VINYL_ROUTE, VINYL_EDITOR_ROUTE))
+        assertEquals(PageMove.SLIDE, pageMove("library", NEW_VINYL_ROUTE))
     }
 }

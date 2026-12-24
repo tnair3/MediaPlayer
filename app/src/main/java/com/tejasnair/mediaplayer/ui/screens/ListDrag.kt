@@ -59,24 +59,36 @@ internal class ListDrag<T>(private val keyOf: (T) -> Any) {
     }
 }
 
-/** Scrolls while a dragged row is held near the top or bottom of the list. */
+/**
+ * Scrolls while a dragged row is held near the top or bottom of the list. [onScrolled] gets how far it
+ * went, to keep the row under the finger. [offset] is how far the row sits from its place in the list.
+ * The edges are how much of the list is covered by something else.
+ */
 @Composable
-internal fun AutoScroll(drag: ListDrag<*>, listState: LazyListState, bottomEdge: Float) {
+internal fun AutoScroll(
+    draggedKey: Any?,
+    offset: () -> Float,
+    listState: LazyListState,
+    bottomEdge: Float,
+    topEdge: Float = 0f,
+    onScrolled: (Float) -> Unit
+) {
     val density = LocalDensity.current
-    LaunchedEffect(drag.draggedKey) {
+    LaunchedEffect(draggedKey) {
+        if (draggedKey == null) return@LaunchedEffect
         val edge = with(density) { 72.dp.toPx() }
         val speed = with(density) { 6.dp.toPx() }
-        while (drag.draggedKey != null) {
+        while (true) {
             withFrameNanos { }
             val layout = listState.layoutInfo
-            val item = layout.visibleItemsInfo.find { it.key == drag.draggedKey } ?: continue
-            val top = item.offset + drag.offset
+            val item = layout.visibleItemsInfo.find { it.key == draggedKey } ?: continue
+            val top = item.offset + offset()
             val step = when {
                 top + item.size > layout.viewportEndOffset - bottomEdge - edge / 2 -> speed
-                top < layout.viewportStartOffset + edge -> -speed
+                top < layout.viewportStartOffset + topEdge + edge -> -speed
                 else -> 0f
             }
-            if (step != 0f) drag.move(listState.scrollBy(step))
+            if (step != 0f) onScrolled(listState.scrollBy(step))
         }
     }
 }

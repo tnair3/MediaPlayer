@@ -5,7 +5,14 @@ import com.tejasnair.mediaplayer.data.model.Vinyl
 import com.tejasnair.mediaplayer.data.model.VinylDraft
 import com.tejasnair.mediaplayer.data.model.nextSideName
 import com.tejasnair.mediaplayer.data.model.vinylDraftOf
+import com.tejasnair.mediaplayer.ui.screens.RowHeights
+import com.tejasnair.mediaplayer.ui.screens.dragSong
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VinylDraftTest {
@@ -40,15 +47,53 @@ class VinylDraftTest {
     }
 
     @Test
-    fun reordering_neverLosesOrAddsSongs() {
-        assertEquals(listOf("3", "1", "2"), draft.withOrder("a", listOf("3", "1", "2")).sides[0].songIds)
-        assertEquals(listOf("3", "1", "2"), draft.withOrder("a", listOf("3", "9")).sides[0].songIds)
+    fun moving_goesOnToTheNextSide() {
+        val down = draft.withSongMoved("3", isDown = true)!!
+        assertEquals(listOf(listOf("1", "2"), listOf("3", "4")), songsOn(down))
+        assertEquals(draft, down.withSongMoved("3", isDown = false))
+        assertEquals(listOf("2", "1", "3"), songsOn(draft.withSongMoved("1", isDown = true)!!)[0])
+        assertNull(draft.withSongMoved("1", isDown = false))
+        assertNull(draft.withSongMoved("4", isDown = true))
     }
 
     @Test
-    fun blankSideNames_keepTheOldOne() {
-        val renamed = draft.withSideNames(mapOf("a" to "  Sunset ", "b" to " "))
-        assertEquals(listOf("Sunset", "Side B"), renamed.sides.map { it.name })
+    fun dragging_passesRowsOnceHalfwayOver() {
+        val heights = RowHeights(song = 60, sideTop = 56, sideBottom = 84)
+        assertEquals(draft to 30f, dragSong(draft, "2", 30f, heights))
+
+        val (oneDown, left) = dragSong(draft, "2", 40f, heights)
+        assertEquals(listOf("1", "3", "2"), songsOn(oneDown)[0])
+        assertEquals(-20f, left)
+
+        // From the end of side A, side B is 140 away
+        assertEquals(draft to 70f, dragSong(draft, "3", 70f, heights))
+        val (nextSide, rest) = dragSong(draft, "3", 80f, heights)
+        assertEquals(listOf(listOf("1", "2"), listOf("3", "4")), songsOn(nextSide))
+        assertEquals(-60f, rest)
+        assertEquals(draft to 0f, dragSong(nextSide, "3", rest - 80f, heights))
+    }
+
+    @Test
+    fun dragging_stopsAtTheEndsOfTheVinyl() {
+        val heights = RowHeights(song = 60, sideTop = 56, sideBottom = 84)
+        val (top, _) = dragSong(draft, "4", -5000f, heights)
+        assertEquals(listOf(listOf("4", "1", "2", "3"), listOf()), songsOn(top))
+        val (bottom, _) = dragSong(draft, "1", 5000f, heights)
+        assertEquals(listOf(listOf("2", "3"), listOf("4", "1")), songsOn(bottom))
+    }
+
+    @Test
+    fun tidying_trimsNamesAndFillsInBlankOnes() {
+        val messy = draft.copy(title = " Late Drives ", artist = "  ").withSideName("a", " Sunset ").withSideName("b", " ")
+        assertEquals(draft.withSideName("a", "Sunset"), messy.tidied())
+    }
+
+    @Test
+    fun unsavedChanges_surviveTheAppBeingClosed() {
+        val bytes = ByteArrayOutputStream().also { ObjectOutputStream(it).writeObject(draft.withNewSide()) }
+        val restored = ObjectInputStream(ByteArrayInputStream(bytes.toByteArray())).readObject() as VinylDraft
+        assertEquals("Side C", restored.sides.last().name)
+        assertEquals(draft, restored.withoutSide(restored.sides.last().sideId))
     }
 
     @Test

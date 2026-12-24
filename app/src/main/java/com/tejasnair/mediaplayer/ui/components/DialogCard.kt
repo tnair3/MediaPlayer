@@ -63,14 +63,15 @@ fun DialogCard(
     }
 }
 
-/** Cancel, and the button that goes ahead. It turns red with [isDelete]. */
+/** A button to go back, and the one that goes ahead. It turns red with [isDelete]. */
 @Composable
 fun DialogButtons(
     confirmLabel: String,
     enabled: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    isDelete: Boolean = false
+    isDelete: Boolean = false,
+    dismissLabel: String = "Cancel"
 ) {
     val colours = MaterialTheme.colorScheme
     Row(
@@ -85,7 +86,7 @@ fun DialogButtons(
                 .weight(1f)
                 .heightIn(min = 52.dp)
         ) {
-            Text("Cancel")
+            Text(dismissLabel)
         }
         Button(
             onClick = onConfirm,

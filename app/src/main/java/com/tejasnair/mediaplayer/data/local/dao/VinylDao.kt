@@ -7,7 +7,6 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
-import com.tejasnair.mediaplayer.data.model.FullVinylRecord
 import com.tejasnair.mediaplayer.data.model.SideSong
 import com.tejasnair.mediaplayer.data.model.SideTrackInfo
 import com.tejasnair.mediaplayer.data.model.Song
@@ -63,10 +62,6 @@ interface VinylDao {
         WHERE vinylSideId IN (SELECT vinylSideId FROM vinylSides WHERE vinylId = :vinylId)
     """)
     suspend fun getSideSongs(vinylId: String): List<SongToVinylSide>
-
-    @Transaction
-    @Query("SELECT * FROM vinyls WHERE vinylId = :vinylId")
-    fun getFullVinylRecordById(vinylId: String): Flow<FullVinylRecord?>
 
     @Query("SELECT * FROM vinyls ORDER BY dateCreated DESC")
     fun getAllVinyls(): Flow<List<Vinyl>>

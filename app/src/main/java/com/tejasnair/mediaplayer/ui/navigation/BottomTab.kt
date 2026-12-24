@@ -19,9 +19,10 @@ const val PLAYLIST_ROUTE = "playlist/{playlistId}"
 const val PLAYLIST_PICKER_ROUTE = "playlist/{playlistId}/add"
 const val VINYL_ROUTE = "vinyl/{vinylId}"
 const val VINYL_EDITOR_ROUTE = "vinyl/{vinylId}/edit"
+const val NEW_VINYL_ROUTE = "new-vinyl"
 
 /** Pages with their own controls at the bottom, or nothing to do with playback. */
-private val routesWithoutDock = setOf("settings", "upload", PLAYLIST_PICKER_ROUTE, VINYL_EDITOR_ROUTE)
+private val routesWithoutDock = setOf("settings", "upload", PLAYLIST_PICKER_ROUTE, VINYL_EDITOR_ROUTE, NEW_VINYL_ROUTE)
 
 fun showsDock(route: String?): Boolean = route != null && route !in routesWithoutDock
 
@@ -55,6 +56,11 @@ fun NavController.openVinyl(vinylId: String) {
     navigate("vinyl/$vinylId") { launchSingleTop = true }
 }
 
+/** Opens a vinyl's page ready to edit, and leaves it again afterwards. */
 fun NavController.openVinylEditor(vinylId: String) {
     navigate("vinyl/$vinylId/edit") { launchSingleTop = true }
+}
+
+fun NavController.openNewVinyl() {
+    navigate(NEW_VINYL_ROUTE) { launchSingleTop = true }
 }

@@ -1,90 +1,129 @@
 package com.tejasnair.mediaplayer.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.PinType
-import com.tejasnair.mediaplayer.data.model.SideSummary
+import com.tejasnair.mediaplayer.data.model.SideDraft
 import com.tejasnair.mediaplayer.data.model.Song
+import com.tejasnair.mediaplayer.data.model.Vinyl
+import com.tejasnair.mediaplayer.data.model.VinylDraft
 import com.tejasnair.mediaplayer.data.model.VinylSummary
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
+import com.tejasnair.mediaplayer.ui.components.DialogButtons
+import com.tejasnair.mediaplayer.ui.components.DialogCard
 import com.tejasnair.mediaplayer.ui.components.FeatureVinylButton
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
-import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.StatusBarFade
-import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
-import com.tejasnair.mediaplayer.ui.components.TrackRow
-import com.tejasnair.mediaplayer.ui.components.VinylPageCorner
-import com.tejasnair.mediaplayer.ui.components.VinylSleeve
-import com.tejasnair.mediaplayer.ui.components.VinylSleeveCorner
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.formatLongTime
-import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.components.headerScroll
-import com.tejasnair.mediaplayer.ui.components.vinylCoverKey
 import com.tejasnair.mediaplayer.ui.navigation.openAlbum
-import com.tejasnair.mediaplayer.ui.navigation.openVinylEditor
+import com.tejasnair.mediaplayer.ui.navigation.openVinyl
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
+import kotlinx.coroutines.launch
 
+private const val EDIT_MILLIS = 440
+
+/**
+ * How far the page has changed from showing the vinyl, at 0, to editing it, at 1. Read [value] while
+ * drawing or laying out, and the others while composing, as those only change at the ends.
+ */
+internal class EditProgress(val isEditing: Boolean, val value: () -> Float, showsPage: () -> Boolean, showsEditor: () -> Boolean) {
+    val showsPage by derivedStateOf(showsPage)
+    val showsEditor by derivedStateOf(showsEditor)
+    val isDone get() = isEditing && !showsPage
+}
+
+/**
+ * A vinyl's page, which changes in place to edit it. Nothing is saved until Save is pressed.
+ * [vinylId] is null for a new vinyl. With [opensInEditor], it closes when the editing is finished.
+ */
 @Composable
 fun VinylScreen(
-    vinylId: String,
+    vinylId: String?,
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
-    onOpenPlayer: () -> Unit
+    onOpenPlayer: () -> Unit,
+    opensInEditor: Boolean = vinylId == null,
+    onEditingChange: (Boolean) -> Unit = {}
 ) {
     val summaries by libraryViewModel.vinylSummaries.collectAsState()
     val summary = summaries.find { it.vinyl.vinylId == vinylId }
-    val songsBySide by remember(vinylId) { libraryViewModel.getSongsBySide(vinylId) }
+    val songsBySide by remember(vinylId) { libraryViewModel.getSongsBySide(vinylId.orEmpty()) }
         .collectAsState(initial = emptyMap())
+
+    // These survive the app being closed in the background, so unsaved changes aren't lost.
+    // There is only a draft while editing, and until the page has finished changing back
+    var isEditing by rememberSaveable { mutableStateOf(opensInEditor) }
+    var saved by rememberSaveable { mutableStateOf(if (vinylId == null) VinylDraft(title = "") else null) }
+    var draft by rememberSaveable { mutableStateOf(saved) }
+
+    val progress = remember { Animatable(if (isEditing) 1f else 0f) }
+    val edit = remember(isEditing) {
+        EditProgress(
+            isEditing = isEditing,
+            value = { progress.value },
+            showsPage = { !isEditing || progress.value < 1f },
+            showsEditor = { isEditing || progress.value > 0f }
+        )
+    }
+    LaunchedEffect(isEditing) {
+        progress.animateTo(if (isEditing) 1f else 0f, tween(EDIT_MILLIS, easing = FastOutSlowInEasing))
+        if (!isEditing) {
+            draft = null
+            saved = null
+        }
+    }
+
+    val reportEditing by rememberUpdatedState(onEditingChange)
+    LaunchedEffect(isEditing) { reportEditing(isEditing) }
+    DisposableEffect(Unit) { onDispose { reportEditing(false) } }
+
+    suspend fun loadDraft() {
+        if (vinylId == null || saved != null) return
+        val loaded = libraryViewModel.getVinylDraft(vinylId)
+        saved = loaded
+        draft = loaded
+    }
+    if (opensInEditor) LaunchedEffect(Unit) { loadDraft() }
 
     // Leaves once the vinyl has been deleted
     var hasLoaded by remember { mutableStateOf(false) }
@@ -93,134 +132,251 @@ fun VinylScreen(
         else if (hasLoaded) navController.navigateUp()
     }
 
-    SongTheme(seed = rememberArtworkSeed(summary?.vinyl?.coverArtUri)) {
+    val scope = rememberCoroutineScope()
+    val asSaved = remember(summary, songsBySide) { summary?.asDraft(songsBySide) }
+    val shown = draft ?: asSaved
+    // A picture that was just picked isn't in the app yet, so it can't be read for its colour
+    val cover = shown?.cover?.takeUnless { shown.hasPickedCover } ?: saved?.cover
+
+    SongTheme(seed = rememberArtworkSeed(cover)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            if (summary != null) {
-                VinylPage(summary, songsBySide, libraryViewModel, playbackViewModel, navController, onOpenPlayer)
+            if (shown != null) {
+                VinylPage(
+                    vinyl = shown,
+                    savedVinyl = summary?.vinyl,
+                    // Known before the songs have loaded
+                    summary = summary.takeIf { draft == null },
+                    edit = edit,
+                    isNew = vinylId == null,
+                    hasChanges = draft != saved,
+                    onChange = { if (draft != null) draft = it },
+                    onEdit = {
+                        scope.launch {
+                            loadDraft()
+                            isEditing = draft != null
+                        }
+                    },
+                    onDiscard = {
+                        if (opensInEditor) navController.navigateUp()
+                        else {
+                            draft = saved
+                            isEditing = false
+                        }
+                    },
+                    onSaved = {
+                        if (opensInEditor) navController.popBackStack()
+                        else {
+                            draft = draft?.tidied()
+                            saved = draft
+                            isEditing = false
+                        }
+                        if (vinylId == null) navController.openVinyl(shown.vinylId)
+                    },
+                    libraryViewModel = libraryViewModel,
+                    playbackViewModel = playbackViewModel,
+                    navController = navController,
+                    onOpenPlayer = onOpenPlayer
+                )
             }
         }
     }
 }
 
+private fun VinylSummary.asDraft(songsBySide: Map<String, List<Song>>) = VinylDraft(
+    vinylId = vinyl.vinylId,
+    title = vinyl.title,
+    artist = vinyl.artist,
+    cover = vinyl.coverArtUri,
+    sides = sides.map { side ->
+        SideDraft(side.sideId, side.name, songsBySide[side.sideId].orEmpty().map { it.songId })
+    }
+)
+
 @Composable
 private fun VinylPage(
-    summary: VinylSummary,
-    songsBySide: Map<String, List<Song>>,
+    vinyl: VinylDraft,
+    savedVinyl: Vinyl?,
+    summary: VinylSummary?,
+    edit: EditProgress,
+    isNew: Boolean,
+    hasChanges: Boolean,
+    onChange: (VinylDraft) -> Unit,
+    onEdit: () -> Unit,
+    onDiscard: () -> Unit,
+    onSaved: () -> Unit,
     libraryViewModel: LibraryViewModel,
     playbackViewModel: PlaybackViewModel,
     navController: NavController,
     onOpenPlayer: () -> Unit
 ) {
-    val vinyl = summary.vinyl
-    val firstSide = summary.firstSide
+    val songs by libraryViewModel.allSongs.collectAsState()
+    val songsById = remember(songs) { songs.associateBy { it.songId } }
+    val sides = remember(vinyl.sides, songsById, summary) {
+        vinyl.sides.map { side ->
+            val own = side.songIds.mapNotNull { songsById[it] }
+            val known = summary?.sides?.find { it.sideId == side.sideId }
+            ShownSide(
+                side = side,
+                songs = own,
+                songCount = known?.trackLengths?.size ?: own.size,
+                durationMs = known?.durationMs ?: own.sumOf { it.duration }
+            )
+        }
+    }
+    val firstSide = sides.firstOrNull { it.songCount > 0 }
+
     val listState = rememberLazyListState()
-    var openSong by remember { mutableStateOf<Song?>(null) }
-    var openSongSide by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var pickingForSide by rememberSaveable { mutableStateOf<String?>(null) }
+    var openSong by remember { mutableStateOf<Pair<Song, List<Song>>?>(null) }
+    var sideToRemove by remember { mutableStateOf<SideDraft?>(null) }
+    var showDiscard by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
 
     /** Plays a side from [song] to its end, or all of it. */
-    fun play(side: SideSummary, song: Song? = null) {
-        val songs = songsBySide[side.sideId].orEmpty()
-        val start = song ?: songs.firstOrNull() ?: return
-        playbackViewModel.playSong(start, songs, source = QueueSource.vinyl(vinyl.vinylId))
+    fun play(side: ShownSide, song: Song? = side.songs.firstOrNull()) {
+        if (song == null) return
+        playbackViewModel.playSong(song, side.songs, source = QueueSource.vinyl(vinyl.vinylId))
         onOpenPlayer()
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = LocalDockPadding.current)
-    ) {
-        item(key = "header") {
-            CollectionHeader(
-                title = vinyl.title,
-                subtitle = vinyl.artist.orEmpty(),
-                details = listOf(
-                    countOf(summary.sides.size, "side"),
-                    countOf(summary.sides.sumOf { it.trackLengths.size }, "song"),
-                    formatLongTime(summary.durationMs)
-                ).joinToString(" · "),
-                glowCovers = listOfNotNull(vinyl.coverArtUri),
-                coverKey = vinylCoverKey(vinyl.vinylId),
-                listCorner = VinylSleeveCorner,
-                coverCorner = VinylPageCorner,
-                buttons = {
-                    VinylButtons(summary, libraryViewModel, navController, onDelete = { showDelete = true })
-                }
-            ) { flight ->
-                VinylSleeve(
-                    cover = vinyl.coverArtUri,
-                    discShowing = 0.4f,
-                    corner = flight.corner,
-                    flight = flight.modifier,
-                    modifier = Modifier
-                        .padding(start = 20.dp, end = 20.dp, top = 18.dp)
-                        .widthIn(max = 347.dp)
-                        .fillMaxWidth()
-                )
-            }
+    fun stopEditing() {
+        when {
+            isSaving -> {}
+            hasChanges -> showDiscard = true
+            else -> onDiscard()
         }
+    }
 
-        item(key = "play") {
-            val buttonModifier = Modifier
-                .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp)
-                .fillMaxWidth()
-            if (firstSide == null) {
-                BigButton(
-                    iconRes = R.drawable.add,
-                    label = "Add songs",
-                    onClick = { navController.openVinylEditor(vinyl.vinylId) },
-                    modifier = buttonModifier
-                )
-            } else {
-                BigButton(
-                    iconRes = R.drawable.song_play,
-                    label = "Play ${firstSide.name}",
-                    enabled = !songsBySide[firstSide.sideId].isNullOrEmpty(),
-                    onClick = { play(firstSide) },
-                    modifier = buttonModifier
-                )
-            }
+    fun save() {
+        if (!hasChanges) return stopEditing()
+        isSaving = true
+        libraryViewModel.saveVinyl(vinyl.tidied()) {
+            isSaving = false
+            onSaved()
         }
+    }
 
-        summary.sides.forEachIndexed { sideIndex, side ->
-            val songs = songsBySide[side.sideId].orEmpty()
-            item(key = "side/${side.sideId}") {
-                SideHeader(
-                    side = side,
-                    isMain = side == firstSide,
-                    canPlay = songs.isNotEmpty(),
-                    onPlay = { play(side) },
-                    modifier = Modifier.sideCard(isTop = true, isBottom = songs.isEmpty())
-                )
-            }
-            itemsIndexed(songs, key = { _, song -> "${side.sideId}/${song.songId}" }) { index, song ->
-                TrackRow(
-                    song = song,
-                    albumArtist = "",
-                    isCurrent = song.songId == playbackViewModel.currentSongId,
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
+        if (picked != null) onChange(vinyl.copy(cover = picked.toString()))
+    }
+
+    BackHandler(enabled = edit.isEditing && pickingForSide == null, onBack = ::stopEditing)
+    BackHandler(enabled = pickingForSide != null) { pickingForSide = null }
+
+    AnimatedContent(
+        targetState = pickingForSide,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "songPicker"
+    ) { sideId ->
+        if (sideId != null) {
+            SongPickerScreen(
+                destination = vinyl.sides.find { it.sideId == sideId }?.name.orEmpty(),
+                songs = songs,
+                alreadyAdded = remember(vinyl) { vinyl.sides.flatMap { it.songIds }.toSet() },
+                onAdd = { songIds ->
+                    onChange(vinyl.withSongs(sideId, songIds))
+                    pickingForSide = null
+                },
+                onClose = { pickingForSide = null }
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                VinylList(
+                    vinyl = vinyl,
+                    sides = sides,
+                    firstSide = firstSide,
+                    edit = edit,
+                    listState = listState,
+                    currentSongId = playbackViewModel.currentSongId,
                     isPlaying = playbackViewModel.isPlaying,
-                    onClick = { play(side, song) },
-                    clickLabel = "Play from here",
-                    onLongClick = {
-                        openSong = song
-                        openSongSide = songs
+                    onChange = onChange,
+                    onPlay = ::play,
+                    onOpenSong = { side, song -> openSong = song to side.songs },
+                    onAddSongs = { pickingForSide = it.sideId },
+                    onRemoveSide = { side ->
+                        if (side.songIds.isEmpty()) onChange(vinyl.withoutSide(side.sideId)) else sideToRemove = side
                     },
-                    number = trackLabel(sideIndex, index),
-                    showCover = true,
-                    modifier = Modifier
-                        .sideCard(isTop = false, isBottom = index == songs.lastIndex)
-                        .padding(start = 8.dp, end = 8.dp, bottom = if (index == songs.lastIndex) 8.dp else 0.dp)
-                )
+                    onDelete = if (isNew) null else ({ showDelete = true })
+                ) {
+                    VinylHeader(
+                        vinyl = vinyl,
+                        details = listOf(
+                            countOf(sides.size, "side"),
+                            countOf(sides.sumOf { it.songCount }, "song"),
+                            formatLongTime(sides.sumOf { it.durationMs })
+                        ).joinToString(" · "),
+                        edit = edit,
+                        onChange = onChange,
+                        onPickCover = { coverPicker.launch("image/*") },
+                        buttons = {
+                            if (savedVinyl != null) VinylButtons(savedVinyl, libraryViewModel, navController, onEdit)
+                        },
+                        playButton = {
+                            val modifier = Modifier
+                                .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp)
+                                .fillMaxWidth()
+                            if (firstSide == null) {
+                                BigButton(R.drawable.add, "Add songs", onClick = onEdit, modifier = modifier)
+                            } else {
+                                BigButton(
+                                    iconRes = R.drawable.song_play,
+                                    label = "Play ${firstSide.side.name}",
+                                    onClick = { play(firstSide) },
+                                    modifier = modifier,
+                                    enabled = firstSide.songs.isNotEmpty()
+                                )
+                            }
+                        }
+                    )
+                }
+
+                fun scrolled() = listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat()
+                StatusBarFade(amount = ::scrolled)
+                if (edit.showsEditor) {
+                    EditorBar(
+                        command = if (isNew) "new" else "edit",
+                        canSave = edit.isEditing && vinyl.title.isNotBlank() && !isSaving,
+                        edit = edit,
+                        scrolled = ::scrolled,
+                        onCancel = ::stopEditing,
+                        onSave = ::save
+                    )
+                }
             }
         }
     }
 
-    StatusBarFade(amount = { listState.headerScroll(FADE_DISTANCE_PX) / FADE_DISTANCE_PX.toFloat() })
+    openSong?.let { (song, side) ->
+        SongSheet(
+            song = song,
+            playlist = side,
+            source = QueueSource.vinyl(vinyl.vinylId),
+            playbackViewModel = playbackViewModel,
+            libraryViewModel = libraryViewModel,
+            onDelete = { libraryViewModel.deleteSong(it) },
+            onDismiss = { openSong = null },
+            onOpenPlayer = onOpenPlayer,
+            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
+        )
+    }
+
+    sideToRemove?.let { side ->
+        DeleteConfirmationDialog(
+            primaryText = "Remove ${side.name}?",
+            secondaryText = "Its ${countOf(side.songIds.size, "song")} will come off the vinyl, but stay in your library.",
+            confirmLabel = "Remove",
+            onConfirm = {
+                onChange(vinyl.withoutSide(side.sideId))
+                sideToRemove = null
+            },
+            onDismiss = { sideToRemove = null }
+        )
+    }
 
     if (showDelete) {
         DeleteConfirmationDialog(
@@ -234,29 +390,40 @@ private fun VinylPage(
         )
     }
 
-    openSong?.let { song ->
-        SongSheet(
-            song = song,
-            playlist = openSongSide,
-            source = QueueSource.vinyl(vinyl.vinylId),
-            playbackViewModel = playbackViewModel,
-            libraryViewModel = libraryViewModel,
-            onDelete = { libraryViewModel.deleteSong(it) },
-            onDismiss = { openSong = null },
-            onOpenPlayer = onOpenPlayer,
-            onGoToAlbum = { navController.openAlbum(song.album, song.albumArtists) }
-        )
+    if (showDiscard) {
+        DialogCard(
+            path = "~/vinyls>",
+            title = if (isNew) "discard this vinyl?" else "discard changes?",
+            onDismiss = { showDiscard = false }
+        ) {
+            Text(
+                text = if (isNew) "It hasn't been saved yet." else "The vinyl will stay as it was before.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            DialogButtons(
+                confirmLabel = "Discard",
+                enabled = true,
+                onConfirm = {
+                    showDiscard = false
+                    onDiscard()
+                },
+                onDismiss = { showDiscard = false },
+                isDelete = true,
+                dismissLabel = "Keep editing"
+            )
+        }
     }
 }
 
 @Composable
 private fun VinylButtons(
-    summary: VinylSummary,
+    vinyl: Vinyl,
     libraryViewModel: LibraryViewModel,
     navController: NavController,
-    onDelete: () -> Unit
+    onEdit: () -> Unit
 ) {
-    val vinyl = summary.vinyl
     val featured by libraryViewModel.featuredVinyl.collectAsState()
     val isPinned by remember(vinyl.vinylId) { libraryViewModel.isPinned(PinType.VINYL, vinyl.vinylId) }
         .collectAsState(initial = false)
@@ -265,104 +432,9 @@ private fun VinylButtons(
         isPinned = isPinned,
         onBack = { navController.navigateUp() },
         onTogglePin = { libraryViewModel.togglePin(PinType.VINYL, vinyl.vinylId) },
-        optionsLabel = "Vinyl options",
         moreButtons = {
             FeatureVinylButton(vinyl, featured?.vinyl, onFeature = libraryViewModel::setFeaturedVinyl)
-            HeaderButton(
-                iconRes = R.drawable.options_edit,
-                contentDescription = "Edit vinyl",
-                onClick = { navController.openVinylEditor(vinyl.vinylId) }
-            )
+            HeaderButton(R.drawable.options_edit, "Edit vinyl", onEdit)
         }
-    ) { choose ->
-        StyledDropdownItem(R.drawable.options_delete, "Delete vinyl", tint = MaterialTheme.colorScheme.error) {
-            choose(onDelete)
-        }
-    }
-}
-
-@Composable
-private fun SideHeader(
-    side: SideSummary,
-    isMain: Boolean,
-    canPlay: Boolean,
-    onPlay: () -> Unit,
-    modifier: Modifier
-) {
-    val colours = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .padding(start = 20.dp, end = 12.dp, top = 11.dp, bottom = 8.dp)
-    ) {
-        Text(
-            text = side.name,
-            style = MaterialTheme.typography.titleMedium,
-            color = colours.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() }
-        )
-        Text(
-            text = if (side.trackLengths.isEmpty()) "empty" else formatTime(side.durationMs),
-            style = MaterialTheme.typography.bodySmall,
-            color = colours.onSurfaceVariant
-        )
-        if (canPlay) {
-            FilledIconButton(
-                onClick = onPlay,
-                shape = if (isMain) RoundedCornerShape(16.dp) else CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (isMain) colours.primary else colours.secondaryContainer,
-                    contentColor = if (isMain) colours.onPrimary else colours.onSecondaryContainer
-                ),
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(painterResource(R.drawable.song_play), "Play ${side.name}", Modifier.size(20.dp))
-            }
-        }
-    }
-}
-
-/**
- * Draws one slice of a side's card, so a long side is still loaded row by row. The card reaches past
- * the slice, except at its top and bottom, and is cut off there.
- */
-@Composable
-private fun Modifier.sideCard(isTop: Boolean, isBottom: Boolean): Modifier {
-    val fill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
-    val line = MaterialTheme.colorScheme.outlineVariant
-    return padding(start = 14.dp, end = 14.dp, bottom = if (isBottom) 10.dp else 0.dp)
-        .clipToBounds()
-        .drawBehind { drawCardSlice(fill, line, isTop, isBottom) }
-}
-
-private fun DrawScope.drawCardSlice(
-    fill: Color,
-    line: Color,
-    isTop: Boolean,
-    isBottom: Boolean
-) {
-    val corner = CornerRadius(28.dp.toPx())
-    val above = if (isTop) 0f else 60.dp.toPx()
-    val below = if (isBottom) 0f else 60.dp.toPx()
-    val stroke = 1.dp.toPx()
-
-    drawRoundRect(fill, Offset(0f, -above), Size(size.width, size.height + above + below), corner)
-    drawRoundRect(
-        color = line,
-        topLeft = Offset(stroke / 2, stroke / 2 - above),
-        size = Size(size.width - stroke, size.height + above + below - stroke),
-        cornerRadius = corner,
-        style = Stroke(stroke)
     )
 }
-
-/** A track's place on the record, such as A1 or B3. Sides past Z only have the number. */
-internal fun trackLabel(sideIndex: Int, trackIndex: Int): String =
-    (if (sideIndex < 26) "${'A' + sideIndex}" else "") + (trackIndex + 1)

@@ -3,8 +3,8 @@ package com.tejasnair.mediaplayer.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tejasnair.mediaplayer.R
-import com.tejasnair.mediaplayer.ui.components.CoverFlight
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.rememberCoverFlight
 import com.tejasnair.mediaplayer.ui.components.rememberCoverGlows
@@ -65,7 +64,6 @@ internal val PageCoverCorner = 32.dp
  * The top of an album's or playlist's page: its cover over a glow of the same colours, then its details.
  * [glowCovers] is one cover, or four for a glow from each corner. [titleField] replaces the title while editing.
  * The cover flies in from the one in the library with the same [coverKey], which has corners of [listCorner].
- * Use [squareCover] on it, unless it has its own shape.
  */
 @Composable
 internal fun CollectionHeader(
@@ -76,100 +74,112 @@ internal fun CollectionHeader(
     coverKey: String,
     listCorner: Dp,
     buttons: @Composable () -> Unit,
-    coverCorner: Dp = PageCoverCorner,
+    coverSize: Dp = 262.dp,
     titleField: (@Composable () -> Unit)? = null,
-    cover: @Composable ColumnScope.(CoverFlight) -> Unit
+    cover: @Composable (Modifier) -> Unit
 ) {
-    val background = MaterialTheme.colorScheme.background
-    val glows = rememberCoverGlows(glowCovers)
-    val flight = rememberCoverFlight(coverKey, corner = coverCorner, otherCorner = listCorner, isOpened = true)
+    val flight = rememberCoverFlight(coverKey, corner = PageCoverCorner, otherCorner = listCorner, isOpened = true)
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            contentAlignment = Alignment.TopCenter,
-            modifier = Modifier
-                .matchParentSize()
-                .clip(RectangleShape)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.verticalGradient(
-                            0f to background.copy(alpha = 0.2f),
-                            0.6f to background.copy(alpha = 0.6f),
-                            0.95f to background
-                        )
-                    )
-                }
-        ) {
-            val isCollage = glowCovers.size >= 4
-            glowCovers.take(if (isCollage) 4 else 1).forEachIndexed { index, path ->
-                val x = if (!isCollage) 0.dp else if (index % 2 == 0) (-110).dp else 110.dp
-                val y = if (!isCollage) 0.dp else if (index < 2) (-90).dp else 90.dp
-                glows[path]?.let { glow ->
-                    Image(
-                        bitmap = glow,
-                        contentDescription = null,
-                        alpha = 0.75f,
-                        modifier = Modifier
-                            .offset(x = x, y = y - 60.dp) // Centred on the cover
-                            .wrapContentSize(align = Alignment.Center, unbounded = true)
-                            .requiredSize(if (isCollage) 600.dp else 1000.dp)
-                    )
-                }
-            }
-        }
-        Box(modifier = Modifier.matchParentSize().playerDots(MaterialTheme.colorScheme.primary))
+        PageGlow(glowCovers)
 
         Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             buttons()
-            cover(flight)
-            if (titleField != null) {
-                titleField()
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 42.sp),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier
-                        .padding(start = 20.dp, end = 20.dp, top = 24.dp)
-                        .semantics { heading() }
-                )
-            }
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
-                )
-            }
-            Text(
-                text = details,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 9.dp)
+            cover(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 14.dp)
+                    .then(flight.modifier)
+                    .size(coverSize)
+                    .clip(RoundedCornerShape(flight.corner))
             )
+            if (titleField != null) titleField() else PageTitle(title)
+            PageDetails(subtitle, details)
         }
     }
 }
 
-/** Puts a square cover in the middle of the page. */
-internal fun ColumnScope.squareCover(flight: CoverFlight, size: Dp): Modifier = Modifier
-    .align(Alignment.CenterHorizontally)
-    .padding(top = 14.dp)
-    .then(flight.modifier)
-    .size(size)
-    .clip(RoundedCornerShape(flight.corner))
+/** A glow of [covers]' colours that fills the box it is in, and fades into the page at the bottom. */
+@Composable
+internal fun BoxScope.PageGlow(covers: List<String>) {
+    val background = MaterialTheme.colorScheme.background
+    val glows = rememberCoverGlows(covers)
 
-/** The round buttons at the top of the page. Every item in [menu] closes it through its `choose`. */
+    Box(
+        contentAlignment = Alignment.TopCenter,
+        modifier = Modifier
+            .matchParentSize()
+            .clip(RectangleShape)
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to background.copy(alpha = 0.2f),
+                        0.6f to background.copy(alpha = 0.6f),
+                        0.95f to background
+                    )
+                )
+            }
+    ) {
+        val isCollage = covers.size >= 4
+        covers.take(if (isCollage) 4 else 1).forEachIndexed { index, path ->
+            val x = if (!isCollage) 0.dp else if (index % 2 == 0) (-110).dp else 110.dp
+            val y = if (!isCollage) 0.dp else if (index < 2) (-90).dp else 90.dp
+            glows[path]?.let { glow ->
+                Image(
+                    bitmap = glow,
+                    contentDescription = null,
+                    alpha = 0.75f,
+                    modifier = Modifier
+                        .offset(x = x, y = y - 60.dp) // Centred on the cover
+                        .wrapContentSize(align = Alignment.Center, unbounded = true)
+                        .requiredSize(if (isCollage) 600.dp else 1000.dp)
+                )
+            }
+        }
+    }
+    Box(modifier = Modifier.matchParentSize().playerDots(MaterialTheme.colorScheme.primary))
+}
+
+@Composable
+internal fun PageTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 42.sp),
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp)
+            .semantics { heading() }
+    )
+}
+
+@Composable
+internal fun PageDetails(subtitle: String, details: String) {
+    if (subtitle.isNotEmpty()) {
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
+        )
+    }
+    Text(
+        text = details,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 9.dp)
+    )
+}
+
+/** The round buttons at the top of the page. Every item in [menu], if there is one, closes it through its `choose`. */
 @Composable
 internal fun CollectionButtons(
     isPinned: Boolean,
     onBack: () -> Unit,
     onTogglePin: () -> Unit,
-    optionsLabel: String,
+    optionsLabel: String = "Options",
     moreButtons: @Composable () -> Unit = {},
-    menu: @Composable (choose: (action: () -> Unit) -> Unit) -> Unit
+    menu: (@Composable (choose: (action: () -> Unit) -> Unit) -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -188,7 +198,7 @@ internal fun CollectionButtons(
             tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
         )
         moreButtons()
-        Box {
+        if (menu != null) Box {
             HeaderButton(R.drawable.options, optionsLabel, onClick = { showMenu = true })
             DropdownMenu(
                 expanded = showMenu,

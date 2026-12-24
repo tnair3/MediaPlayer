@@ -44,6 +44,7 @@ import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.AppTheme
 import com.tejasnair.mediaplayer.data.model.SideSummary
 import com.tejasnair.mediaplayer.data.model.VinylSummary
+import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
 import com.tejasnair.mediaplayer.ui.components.VinylPageCorner
 import com.tejasnair.mediaplayer.ui.components.VinylSleeve
@@ -54,6 +55,7 @@ import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.components.rememberCoverFlight
 import com.tejasnair.mediaplayer.ui.components.vinylCoverKey
 import com.tejasnair.mediaplayer.ui.navigation.openVinyl
+import com.tejasnair.mediaplayer.ui.navigation.openVinylEditor
 import com.tejasnair.mediaplayer.ui.theme.LocalAppearance
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.theme.glowAndDots
@@ -88,6 +90,7 @@ fun VinylsTab(
                     FeaturedVinyl(
                         summary = featured,
                         onOpen = { open(featured) },
+                        onEdit = { navController.openVinylEditor(featured.vinyl.vinylId) },
                         onPlaySide = { side -> onPlaySide(featured.vinyl.vinylId, side.sideId) }
                     )
                 }
@@ -142,7 +145,12 @@ private fun VinylCell(summary: VinylSummary, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FeaturedVinyl(summary: VinylSummary, onOpen: () -> Unit, onPlaySide: (SideSummary) -> Unit) {
+private fun FeaturedVinyl(
+    summary: VinylSummary,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onPlaySide: (SideSummary) -> Unit
+) {
     val colours = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
     val firstSide = summary.firstSide
@@ -170,14 +178,21 @@ private fun FeaturedVinyl(summary: VinylSummary, onOpen: () -> Unit, onPlaySide:
                 .widthIn(max = 257.dp)
                 .fillMaxWidth()
         )
-        Text(
-            text = summary.vinyl.title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = colours.onBackground,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 18.dp)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(top = 14.dp)
+        ) {
+            Text(
+                text = summary.vinyl.title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = colours.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            HeaderButton(R.drawable.options_edit, "Edit ${summary.vinyl.title}", onEdit)
+        }
         summary.vinyl.artist?.let { artist ->
             Text(
                 text = artist,

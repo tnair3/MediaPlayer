@@ -4,13 +4,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,12 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +49,7 @@ import com.tejasnair.mediaplayer.data.model.PinType
 import com.tejasnair.mediaplayer.data.model.PlaylistSummary
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.SongToPlaylist
+import com.tejasnair.mediaplayer.ui.components.DashedButton
 import com.tejasnair.mediaplayer.ui.components.DeleteConfirmationDialog
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.LocalDockPadding
@@ -135,7 +127,13 @@ private fun PlaylistPage(
     val shownSongs = drag.draft ?: songs
     val canReorder = isEditing && !playlist.sortByTitle
     LaunchedEffect(songs) { drag.clear() }
-    AutoScroll(drag, listState, bottomEdge = with(LocalDensity.current) { LocalDockPadding.current.toPx() })
+    AutoScroll(
+        draggedKey = drag.draggedKey,
+        offset = { drag.offset },
+        listState = listState,
+        bottomEdge = with(LocalDensity.current) { LocalDockPadding.current.toPx() },
+        onScrolled = drag::move
+    )
 
     LaunchedEffect(removed) {
         if (removed != null) {
@@ -188,6 +186,7 @@ private fun PlaylistPage(
                     glowCovers = playlist.playlistArtUri?.let { listOf(it) } ?: summary.covers,
                     coverKey = playlistCoverKey(id),
                     listCorner = PlaylistRowCorner,
+                    coverSize = 236.dp,
                     buttons = {
                         CollectionButtons(
                             isPinned = isPinned,
@@ -224,10 +223,8 @@ private fun PlaylistPage(
                     titleField = if (!isEditing) null else {
                         { NameField(newName, onChange = { newName = it }) }
                     }
-                ) { flight ->
-                    EditableCover(
-                        summary, isEditing, onClick = { coverPicker.launch("image/*") }, squareCover(flight, 236.dp)
-                    )
+                ) { modifier ->
+                    EditableCover(summary, isEditing, onClick = { coverPicker.launch("image/*") }, modifier)
                 }
             }
 
@@ -241,7 +238,13 @@ private fun PlaylistPage(
                 }
             }
 
-            item(key = "add") { AddSongsButton(onClick = { navController.openPlaylistPicker(id) }) }
+            item(key = "add") {
+                DashedButton(
+                    label = "Add songs",
+                    onClick = { navController.openPlaylistPicker(id) },
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                )
+            }
 
             val hint = when {
                 songs.isEmpty() -> "No songs yet"
@@ -408,45 +411,6 @@ private fun EditableCover(summary: PlaylistSummary, isEditing: Boolean, onClick:
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun AddSongsButton(onClick: () -> Unit) {
-    val outline = MaterialTheme.colorScheme.outline
-    val shape = RoundedCornerShape(20.dp)
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-            .heightIn(min = 54.dp)
-            .clip(shape)
-            .drawBehind {
-                val width = 2.dp.toPx()
-                drawRoundRect(
-                    color = outline,
-                    topLeft = Offset(width / 2, width / 2),
-                    size = Size(size.width - width, size.height - width),
-                    cornerRadius = CornerRadius(19.dp.toPx()),
-                    style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
-                )
-            }
-            .clickable(role = Role.Button, onClick = onClick)
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.add),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = "Add songs",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onBackground
-        )
     }
 }
 

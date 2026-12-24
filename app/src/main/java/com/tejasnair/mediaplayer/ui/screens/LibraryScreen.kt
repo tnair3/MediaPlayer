@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
-import com.tejasnair.mediaplayer.data.model.VinylDraft
 import com.tejasnair.mediaplayer.ui.components.ActionPill
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.FilterRow
@@ -38,7 +37,7 @@ import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.headerScroll
 import com.tejasnair.mediaplayer.ui.components.isPageArriving
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
-import com.tejasnair.mediaplayer.ui.navigation.openVinyl
+import com.tejasnair.mediaplayer.ui.navigation.openNewVinyl
 import com.tejasnair.mediaplayer.ui.theme.ThemedScreen
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -83,7 +82,6 @@ fun LibraryScreen(
     var showSearch by rememberSaveable { mutableStateOf(false) }
     val searchQuery = libraryViewModel.librarySearch
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
-    var showCreateVinylDialog by remember { mutableStateOf(false) }
 
     // The page being moved to, so the title does not flick through the tabs in between
     val currentPage = pagerState.targetPage
@@ -101,24 +99,6 @@ fun LibraryScreen(
                 showCreatePlaylistDialog = false
             },
             onDismiss = { showCreatePlaylistDialog = false }
-        )
-    }
-
-    if (showCreateVinylDialog) {
-        CreateVinylDialog(
-            onDismiss = { showCreateVinylDialog = false },
-            onCreateRequested = { title, artist, cover ->
-                coroutineScope.launch {
-                    val draft = VinylDraft(
-                        title = title.trim(),
-                        artist = artist.trim().ifEmpty { null },
-                        cover = cover?.toString()
-                    )
-                    libraryViewModel.saveVinyl(draft)
-                    showCreateVinylDialog = false
-                    navController.openVinyl(draft.vinylId)
-                }
-            }
         )
     }
 
@@ -298,7 +278,7 @@ fun LibraryScreen(
                             3 -> ActionPill(
                                 iconRes = R.drawable.add,
                                 label = "Press a record",
-                                onClick = { showCreateVinylDialog = true }
+                                onClick = { navController.openNewVinyl() }
                             )
                         }
                     }

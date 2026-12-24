@@ -1,8 +1,12 @@
 package com.tejasnair.mediaplayer.data.model
 
+import java.io.Serializable
 import java.util.UUID
 
-/** Everything about a vinyl that can be edited, held together so it can all be saved at once. */
+/**
+ * Everything about a vinyl that can be edited, held together so it can all be saved at once.
+ * Serializable, so the editor can keep unsaved changes while the app is in the background.
+ */
 data class VinylDraft(
     val vinylId: String = UUID.randomUUID().toString(),
     val title: String,
@@ -10,17 +14,17 @@ data class VinylDraft(
     // Either a file the app already has, or a picture that was just picked
     val cover: String? = null,
     val sides: List<SideDraft> = listOf(SideDraft(name = "Side A"))
-) {
+) : Serializable {
+    val hasPickedCover: Boolean get() = cover?.startsWith("content:") == true
+
     private val songIds: Set<String> get() = sides.flatMapTo(mutableSetOf()) { it.songIds }
 
     fun withNewSide(): VinylDraft = copy(sides = sides + SideDraft(name = nextSideName(sides.map { it.name })))
 
     fun withoutSide(sideId: String): VinylDraft = copy(sides = sides.filter { it.sideId != sideId })
 
-    /** Renames sides by their ID. Sides left out or given a blank name keep the one they have. */
-    fun withSideNames(names: Map<String, String>): VinylDraft = copy(sides = sides.map { side ->
-        side.copy(name = names[side.sideId]?.trim().orEmpty().ifEmpty { side.name })
-    })
+    fun withSideName(sideId: String, name: String): VinylDraft =
+        copy(sides = sides.map { if (it.sideId == sideId) it.copy(name = name) else it })
 
     /** Adds songs to the end of a side. A vinyl only has each song once, so any it already has are skipped. */
     fun withSongs(sideId: String, added: List<String>): VinylDraft {
@@ -30,11 +34,34 @@ data class VinylDraft(
 
     fun withoutSong(sideId: String, songId: String): VinylDraft = changeSide(sideId) { it - songId }
 
-    /** Puts a side's songs in the given order. Any that are left out go to the end, so none are lost. */
-    fun withOrder(sideId: String, order: List<String>): VinylDraft {
-        val places = order.withIndex().associate { (index, songId) -> songId to index }
-        return changeSide(sideId) { songs -> songs.sortedBy { places[it] ?: Int.MAX_VALUE } }
+    /** Which side a song is on, counting from 0, or -1 if it isn't on the vinyl. */
+    fun sideOf(songId: String): Int = sides.indexOfFirst { songId in it.songIds }
+
+    /**
+     * Moves a song one place down or up. Past the end of its side, that is the start or end of the
+     * next one. Null if it has nowhere to go.
+     */
+    fun withSongMoved(songId: String, isDown: Boolean): VinylDraft? {
+        val step = if (isDown) 1 else -1
+        val from = sideOf(songId)
+        val side = sides.getOrNull(from) ?: return null
+        val place = side.songIds.indexOf(songId)
+        if (place + step in side.songIds.indices) {
+            return changeSide(side.sideId) { it.toMutableList().apply { add(place + step, removeAt(place)) } }
+        }
+        val next = sides.getOrNull(from + step) ?: return null
+        return changeSide(side.sideId) { it - songId }
+            .changeSide(next.sideId) { if (isDown) listOf(songId) + it else it + songId }
     }
+
+    /** Without spaces around names, and with a name for every side. */
+    fun tidied(): VinylDraft = copy(
+        title = title.trim(),
+        artist = artist?.trim()?.ifEmpty { null },
+        sides = sides.mapIndexed { index, side ->
+            side.copy(name = side.name.trim().ifEmpty { nextSideName(sides.take(index).map { it.name }) })
+        }
+    )
 
     private fun changeSide(sideId: String, change: (List<String>) -> List<String>): VinylDraft =
         copy(sides = sides.map { if (it.sideId == sideId) it.copy(songIds = change(it.songIds)) else it })
@@ -54,7 +81,7 @@ data class SideDraft(
     val sideId: String = UUID.randomUUID().toString(),
     val name: String,
     val songIds: List<String> = emptyList()
-)
+) : Serializable
 
 /** Turns a saved vinyl into a draft, whatever order its rows come in. */
 fun vinylDraftOf(vinyl: Vinyl, sides: List<VinylSide>, songs: List<SongToVinylSide>): VinylDraft {

@@ -16,11 +16,12 @@ fun DeleteConfirmationDialog(
     primaryText: String,
     secondaryText: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    confirmLabel: String = "Delete"
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel, color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         icon = { Icon(painter = painterResource(id = R.drawable.options_delete), contentDescription = "Delete Icon") },
         title = { Text(text = primaryText, textAlign = TextAlign.Center) },

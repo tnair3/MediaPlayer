@@ -16,7 +16,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.tejasnair.mediaplayer.data.local.dao.VinylDao
 import com.tejasnair.mediaplayer.data.local.files.CoverGlow
-import com.tejasnair.mediaplayer.data.model.FullVinylRecord
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.VinylDraft
 import com.tejasnair.mediaplayer.data.model.VinylSummary
@@ -31,25 +30,18 @@ class VinylRepository(
         combine(vinylDao.getAllVinyls(), vinylDao.getAllSideTracks(), ::summariseVinyls)
             .flowOn(Dispatchers.Default)
 
-    fun getFullVinylRecordById(vinylId: String): Flow<FullVinylRecord?> = vinylDao.getFullVinylRecordById(vinylId)
-
-    // Edits read the vinyl, change it and save it, so two at once could undo each other
+    // One at a time, as each one also clears up the cover it replaces
     private val saving = Mutex()
+
+    suspend fun getDraft(vinylId: String): VinylDraft? = vinylDao.getDraft(vinylId)
 
     /** Saves a new or edited vinyl in one go. */
     suspend fun saveVinyl(draft: VinylDraft) = withContext(Dispatchers.IO) {
         saving.withLock { save(draft, oldCover = vinylDao.getVinyl(draft.vinylId)?.coverArtUri) }
     }
 
-    /** Changes a saved vinyl. Does nothing if it has been deleted. */
-    suspend fun editVinyl(vinylId: String, change: (VinylDraft) -> VinylDraft) = withContext(Dispatchers.IO) {
-        saving.withLock {
-            vinylDao.getDraft(vinylId)?.let { draft -> save(change(draft), oldCover = draft.cover) }
-        }
-    }
-
     private suspend fun save(draft: VinylDraft, oldCover: String?) {
-        val picked = draft.cover?.takeIf { it.startsWith("content:") }
+        val picked = draft.cover?.takeIf { draft.hasPickedCover }
         // If the picture can't be read, the vinyl keeps the cover it has
         val cover = if (picked == null) draft.cover else copyCover(picked.toUri(), draft.vinylId) ?: oldCover
         vinylDao.saveDraft(draft.copy(cover = cover))

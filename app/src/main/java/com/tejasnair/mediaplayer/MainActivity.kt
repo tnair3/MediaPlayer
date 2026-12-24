@@ -63,6 +63,7 @@ import com.tejasnair.mediaplayer.ui.components.dockPadding
 import com.tejasnair.mediaplayer.ui.components.rememberPlayerSheetState
 import com.tejasnair.mediaplayer.ui.navigation.BottomTab
 import com.tejasnair.mediaplayer.ui.navigation.ALBUM_ROUTE
+import com.tejasnair.mediaplayer.ui.navigation.NEW_VINYL_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_PICKER_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.PLAYLIST_ROUTE
 import com.tejasnair.mediaplayer.ui.navigation.VINYL_EDITOR_ROUTE
@@ -178,6 +179,9 @@ class MainActivity : ComponentActivity() {
                 val currentEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
 
+                // A vinyl is edited on its own page, so the route can't say when to hide the dock
+                var isEditingVinyl by remember { mutableStateOf(false) }
+
                 // Album and playlist pages belong to the tab they were opened from
                 var selectedTab by rememberSaveable { mutableStateOf(BottomTab.HOME) }
                 LaunchedEffect(currentRoute) {
@@ -219,7 +223,10 @@ class MainActivity : ComponentActivity() {
                             ) { backStackEntry ->
                                 val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
                                 CoverFlightPage {
-                                    VinylScreen(vinylId, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                    VinylScreen(
+                                        vinylId, libraryViewModel, playbackViewModel, navController, openPlayer,
+                                        onEditingChange = { isEditingVinyl = it }
+                                    )
                                 }
                             }
                             composable(
@@ -227,7 +234,17 @@ class MainActivity : ComponentActivity() {
                                 arguments = listOf(navArgument("vinylId") { type = NavType.StringType })
                             ) { backStackEntry ->
                                 val vinylId = backStackEntry.arguments?.getString("vinylId") ?: ""
-                                VinylDetailsScreen(vinylId, libraryViewModel, navController)
+                                CoverFlightPage {
+                                    VinylScreen(
+                                        vinylId, libraryViewModel, playbackViewModel, navController, openPlayer,
+                                        opensInEditor = true
+                                    )
+                                }
+                            }
+                            composable(NEW_VINYL_ROUTE) {
+                                CoverFlightPage {
+                                    VinylScreen(null, libraryViewModel, playbackViewModel, navController, openPlayer)
+                                }
                             }
                             composable(
                                 route = ALBUM_ROUTE,
@@ -262,7 +279,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AnimatedVisibility(
-                        visible = showsDock(currentRoute),
+                        visible = showsDock(currentRoute) && !isEditingVinyl,
                         enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut(),
                         modifier = Modifier.align(Alignment.BottomCenter)
