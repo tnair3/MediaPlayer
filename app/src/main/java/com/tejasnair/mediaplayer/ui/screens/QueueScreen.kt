@@ -268,7 +268,7 @@ fun QueueScreen(
                     val isDragged = item.entryId == draggedKey
 
                     SwipeToRemove(
-                        enabled = draggedKey == null,
+                        enabled = draggedKey == null && playbackViewModel.canSkip,
                         onRemove = { playbackViewModel.removeFromQueue(item.queueIndex) },
                         modifier = Modifier
                             .then(if (isDragged) Modifier else Modifier.animateItem())
@@ -276,7 +276,7 @@ fun QueueScreen(
                             .graphicsLayer { translationY = if (isDragged) dragOffset else 0f }
                             .onSizeChanged { rowHeight = it.height }
                             .semantics {
-                                customActions = buildList {
+                                if (playbackViewModel.canSkip) customActions = buildList {
                                     if (place > 0) add(CustomAccessibilityAction("Move up") {
                                         playbackViewModel.moveQueueItem(item.queueIndex, upcoming[place - 1].queueIndex); true
                                     })
@@ -295,13 +295,15 @@ fun QueueScreen(
                             isPlaying = false,
                             isDragged = isDragged,
                             onClick = { playbackViewModel.playFromQueue(item.queueIndex) },
-                            handle = {
-                                DragHandle(
-                                    title = item.song.title,
-                                    onDragStart = { startDrag(item) },
-                                    onDrag = ::moveDraggedRow,
-                                    onDragEnd = ::endDrag
-                                )
+                            handle = if (!playbackViewModel.canSkip) null else {
+                                {
+                                    DragHandle(
+                                        title = item.song.title,
+                                        onDragStart = { startDrag(item) },
+                                        onDrag = ::moveDraggedRow,
+                                        onDragEnd = ::endDrag
+                                    )
+                                }
                             }
                         )
                     }

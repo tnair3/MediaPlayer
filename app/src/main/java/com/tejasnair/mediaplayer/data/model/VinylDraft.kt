@@ -34,6 +34,10 @@ data class VinylDraft(
 
     fun withoutSong(sideId: String, songId: String): VinylDraft = changeSide(sideId) { it - songId }
 
+    /** The next side with songs on it, or null after the last one. */
+    fun sideAfter(sideId: String): SideDraft? =
+        sides.dropWhile { it.sideId != sideId }.drop(1).firstOrNull { it.songIds.isNotEmpty() }
+
     /** Which side a song is on, counting from 0, or -1 if it isn't on the vinyl. */
     fun sideOf(songId: String): Int = sides.indexOfFirst { songId in it.songIds }
 

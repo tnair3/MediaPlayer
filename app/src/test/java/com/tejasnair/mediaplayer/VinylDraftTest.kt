@@ -83,6 +83,15 @@ class VinylDraftTest {
     }
 
     @Test
+    fun flipping_skipsEmptySides() {
+        val vinyl = draft.copy(sides = draft.sides + SideDraft("c", "Side C") + SideDraft("d", "Side D", listOf("5")))
+        assertEquals("b", vinyl.sideAfter("a")?.sideId)
+        assertEquals("d", vinyl.sideAfter("b")?.sideId)
+        assertNull(vinyl.sideAfter("d"))
+        assertNull(vinyl.sideAfter("deleted"))
+    }
+
+    @Test
     fun tidying_trimsNamesAndFillsInBlankOnes() {
         val messy = draft.copy(title = " Late Drives ", artist = "  ").withSideName("a", " Sunset ").withSideName("b", " ")
         assertEquals(draft.withSideName("a", "Sunset"), messy.tidied())

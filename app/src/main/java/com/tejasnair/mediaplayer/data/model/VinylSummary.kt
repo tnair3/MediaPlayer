@@ -2,6 +2,18 @@ package com.tejasnair.mediaplayer.data.model
 
 import androidx.room.Embedded
 
+/** Any less than this into a side is as good as its beginning. */
+private const val PART_WAY_MS = 1_000L
+
+/** Where a vinyl plays from. [isPartWay] is false at the beginning of a side. */
+data class VinylStart(
+    val sideId: String,
+    val sideName: String,
+    val songId: String,
+    val positionMs: Long,
+    val isPartWay: Boolean
+)
+
 /** A vinyl with what the library shows of it. */
 data class VinylSummary(
     val vinyl: Vinyl,
@@ -9,24 +21,36 @@ data class VinylSummary(
 ) {
     val durationMs: Long get() = sides.sumOf { it.durationMs }
 
-    /** The side that plays first. Null when the vinyl has no songs. */
-    val firstSide: SideSummary? get() = sides.firstOrNull { it.trackLengths.isNotEmpty() }
+    /** Where to play from: the place it got to last time, or the beginning. Null when it has no songs. */
+    val start: VinylStart?
+        get() {
+            // The song may have been moved or deleted since
+            val last = sides.find { it.sideId == vinyl.lastSideId && vinyl.lastSongId in it.songIds }
+            if (last != null && vinyl.lastSongId != null) {
+                val isPartWay = vinyl.lastSongId != last.songIds.first() || vinyl.lastPositionMs >= PART_WAY_MS
+                return VinylStart(last.sideId, last.name, vinyl.lastSongId, vinyl.lastPositionMs, isPartWay)
+            }
+            val first = sides.firstOrNull { it.songIds.isNotEmpty() } ?: return null
+            return VinylStart(first.sideId, first.name, first.songIds.first(), positionMs = 0L, isPartWay = false)
+        }
 }
 
 data class SideSummary(
     val sideId: String,
     val name: String,
-    /** How long each track is, in the order they play. */
+    /** The songs in the order they play, with how long each one is in [trackLengths]. */
+    val songIds: List<String> = emptyList(),
     val trackLengths: List<Long> = emptyList()
 ) {
     val durationMs: Long get() = trackLengths.sum()
 }
 
-/** One track on a side. A side without songs has a single row with no [duration]. */
+/** One track on a side. A side without songs has a single row with no song. */
 data class SideTrackInfo(
     val vinylId: String,
     val vinylSideId: String,
     val sideName: String,
+    val songId: String?,
     val duration: Long?
 )
 
@@ -42,7 +66,7 @@ internal fun summariseVinyls(vinyls: List<Vinyl>, tracks: List<SideTrackInfo>): 
     return vinyls.map { vinyl ->
         val sides = tracksByVinyl[vinyl.vinylId].orEmpty().groupBy { it.vinylSideId }
         VinylSummary(vinyl, sides.map { (sideId, own) ->
-            SideSummary(sideId, own.first().sideName, own.mapNotNull { it.duration })
+            SideSummary(sideId, own.first().sideName, own.mapNotNull { it.songId }, own.mapNotNull { it.duration })
         })
     }
 }

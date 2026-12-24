@@ -147,9 +147,8 @@ fun VinylScreen(
             if (shown != null) {
                 VinylPage(
                     vinyl = shown,
-                    savedVinyl = summary?.vinyl,
-                    // Known before the songs have loaded
-                    summary = summary.takeIf { draft == null },
+                    summary = summary,
+                    isDraft = draft != null,
                     edit = edit,
                     isNew = vinylId == null,
                     hasChanges = draft != saved,
@@ -199,8 +198,8 @@ private fun VinylSummary.asDraft(songsBySide: Map<String, List<Song>>) = VinylDr
 @Composable
 private fun VinylPage(
     vinyl: VinylDraft,
-    savedVinyl: Vinyl?,
     summary: VinylSummary?,
+    isDraft: Boolean,
     edit: EditProgress,
     isNew: Boolean,
     hasChanges: Boolean,
@@ -215,10 +214,11 @@ private fun VinylPage(
 ) {
     val songs by libraryViewModel.allSongs.collectAsState()
     val songsById = remember(songs) { songs.associateBy { it.songId } }
-    val sides = remember(vinyl.sides, songsById, summary) {
+    val sides = remember(vinyl.sides, songsById, summary?.sides, isDraft) {
         vinyl.sides.map { side ->
             val own = side.songIds.mapNotNull { songsById[it] }
-            val known = summary?.sides?.find { it.sideId == side.sideId }
+            // The saved lengths are known before the songs have loaded
+            val known = summary?.sides?.takeIf { !isDraft }?.find { it.sideId == side.sideId }
             ShownSide(
                 side = side,
                 songs = own,
@@ -227,21 +227,36 @@ private fun VinylPage(
             )
         }
     }
-    val firstSide = sides.firstOrNull { it.songCount > 0 }
+    val start = summary?.start
+    val isOnTurntable = playbackViewModel.isOnTurntable(vinyl.vinylId)
+    val mainSideId = if (isOnTurntable) playbackViewModel.playingSide?.sideId else start?.sideId
+    // The one that the big button plays
+    val mainSide = sides.find { it.side.sideId == mainSideId && it.songCount > 0 } ?: sides.firstOrNull { it.songCount > 0 }
 
     val listState = rememberLazyListState()
     var pickingForSide by rememberSaveable { mutableStateOf<String?>(null) }
-    var openSong by remember { mutableStateOf<Pair<Song, List<Song>>?>(null) }
+    var openSong by remember { mutableStateOf<Pair<Song, ShownSide>?>(null) }
     var sideToRemove by remember { mutableStateOf<SideDraft?>(null) }
     var showDiscard by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
     /** Plays a side from [song] to its end, or all of it. */
-    fun play(side: ShownSide, song: Song? = side.songs.firstOrNull()) {
+    fun play(side: ShownSide, song: Song? = side.songs.firstOrNull(), positionMs: Long = 0L) {
         if (song == null) return
-        playbackViewModel.playSong(song, side.songs, source = QueueSource.vinyl(vinyl.vinylId))
+        playbackViewModel.playSong(song, side.songs, QueueSource.vinyl(vinyl.vinylId, side.side.sideId), positionMs)
         onOpenPlayer()
+    }
+
+    /** Carries on from where the vinyl got to. */
+    fun playMainSide(side: ShownSide) {
+        if (isOnTurntable) {
+            playbackViewModel.resume()
+            onOpenPlayer()
+            return
+        }
+        val song = side.songs.find { it.songId == start?.songId }
+        if (song != null) play(side, song, start?.positionMs ?: 0L) else play(side)
     }
 
     fun stopEditing() {
@@ -289,14 +304,14 @@ private fun VinylPage(
                 VinylList(
                     vinyl = vinyl,
                     sides = sides,
-                    firstSide = firstSide,
+                    mainSide = mainSide,
                     edit = edit,
                     listState = listState,
                     currentSongId = playbackViewModel.currentSongId,
                     isPlaying = playbackViewModel.isPlaying,
                     onChange = onChange,
-                    onPlay = ::play,
-                    onOpenSong = { side, song -> openSong = song to side.songs },
+                    onPlay = { side, song -> play(side, song) },
+                    onOpenSong = { side, song -> openSong = song to side },
                     onAddSongs = { pickingForSide = it.sideId },
                     onRemoveSide = { side ->
                         if (side.songIds.isEmpty()) onChange(vinyl.withoutSide(side.sideId)) else sideToRemove = side
@@ -314,21 +329,26 @@ private fun VinylPage(
                         onChange = onChange,
                         onPickCover = { coverPicker.launch("image/*") },
                         buttons = {
-                            if (savedVinyl != null) VinylButtons(savedVinyl, libraryViewModel, navController, onEdit)
+                            if (summary != null) VinylButtons(summary.vinyl, libraryViewModel, navController, onEdit)
                         },
                         playButton = {
                             val modifier = Modifier
                                 .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp)
                                 .fillMaxWidth()
-                            if (firstSide == null) {
+                            if (mainSide == null) {
                                 BigButton(R.drawable.add, "Add songs", onClick = onEdit, modifier = modifier)
                             } else {
                                 BigButton(
                                     iconRes = R.drawable.song_play,
-                                    label = "Play ${firstSide.side.name}",
-                                    onClick = { play(firstSide) },
+                                    label = playLabel(
+                                        side = mainSide.side.name,
+                                        isOnTurntable = isOnTurntable,
+                                        isPlaying = playbackViewModel.isPlaying,
+                                        isPartWay = start?.isPartWay == true
+                                    ),
+                                    onClick = { playMainSide(mainSide) },
                                     modifier = modifier,
-                                    enabled = firstSide.songs.isNotEmpty()
+                                    enabled = mainSide.songs.isNotEmpty()
                                 )
                             }
                         }
@@ -354,8 +374,8 @@ private fun VinylPage(
     openSong?.let { (song, side) ->
         SongSheet(
             song = song,
-            playlist = side,
-            source = QueueSource.vinyl(vinyl.vinylId),
+            playlist = side.songs,
+            source = QueueSource.vinyl(vinyl.vinylId, side.side.sideId),
             playbackViewModel = playbackViewModel,
             libraryViewModel = libraryViewModel,
             onDelete = { libraryViewModel.deleteSong(it) },
@@ -415,6 +435,13 @@ private fun VinylPage(
             )
         }
     }
+}
+
+/** What a vinyl's big button says. */
+internal fun playLabel(side: String, isOnTurntable: Boolean, isPlaying: Boolean, isPartWay: Boolean): String = when {
+    isOnTurntable && isPlaying -> "Playing $side"
+    isOnTurntable || isPartWay -> "Continue $side"
+    else -> "Play $side"
 }
 
 @Composable

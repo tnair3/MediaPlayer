@@ -68,7 +68,7 @@ interface VinylDao {
 
     // Left joins, so sides without songs are still there
     @Query("""
-        SELECT vinylSides.vinylId, vinylSides.vinylSideId, vinylSides.sideName, songs.duration
+        SELECT vinylSides.vinylId, vinylSides.vinylSideId, vinylSides.sideName, songs.songId, songs.duration
         FROM vinylSides
         LEFT JOIN songToVinylSide ON songToVinylSide.vinylSideId = vinylSides.vinylSideId
         LEFT JOIN songs ON songs.songId = songToVinylSide.songId

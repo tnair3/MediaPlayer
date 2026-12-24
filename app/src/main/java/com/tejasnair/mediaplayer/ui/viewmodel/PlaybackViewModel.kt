@@ -22,6 +22,9 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.tejasnair.mediaplayer.data.local.database.MusicDatabase
 import com.tejasnair.mediaplayer.data.local.files.PlaybackService
+import com.tejasnair.mediaplayer.data.local.files.PlayingSide
+import com.tejasnair.mediaplayer.data.local.files.playingSide
+import com.tejasnair.mediaplayer.data.local.files.putPlayingSide
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.repository.PlaybackSessionRepository
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +87,22 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     var currentQueueIndex by mutableIntStateOf(-1)
         private set
 
+    /** The side of a vinyl in the queue, which plays in order with nothing skipped, moved or added. */
+    var playingSide by mutableStateOf<PlayingSide?>(null)
+        private set
+
+    /** Whether the queue has played to its end. */
+    var hasFinished by mutableStateOf(false)
+        private set
+
+    val canSkip: Boolean get() = playingSide == null
+
+    /** A finished side can be replaced by adding songs, but not one that is still playing. */
+    val canAddToQueue: Boolean get() = playingSide == null || hasFinished
+
+    /** Whether a vinyl is playing, or paused part way. */
+    fun isOnTurntable(vinylId: String): Boolean = playingSide?.vinylId == vinylId && !hasFinished
+
     // Entry IDs in their unshuffled order, kept while shuffle is on so it can be undone
     private var originalOrder: List<String> = emptyList()
 
@@ -125,7 +144,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private fun setupPlayerListener() {
         browser?.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                currentPosition = 0L
+                currentPosition = browser?.currentPosition ?: 0L
                 currentSongId = mediaItem?.mediaId
                 updateQueue()
                 saveSession()
@@ -140,8 +159,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 if (state == Player.STATE_ENDED) {
                     currentPosition = duration
                     isPlaying = false
+                    hasFinished = true
                 }
                 if (state == Player.STATE_READY) {
+                    hasFinished = false
                     duration = browser?.duration?.coerceAtLeast(0L) ?: 0L
                 }
             }
@@ -166,16 +187,24 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         currentPosition = player.currentPosition
         duration = player.duration.coerceAtLeast(0L)
         repeatMode = player.repeatMode
+        hasFinished = player.playbackState == Player.STATE_ENDED
         updateQueue()
+        playingSide?.let { queueSource = QueueSource.vinyl(it.vinylId, it.sideId) }
     }
 
     // Core Playback Controls
 
-    /** Plays [playlist] from [selectedSong]. [source] says where the songs came from. */
-    fun playSong(selectedSong: Song, playlist: List<Song>? = null, source: QueueSource = QueueSource.Library) {
+    /** Plays [playlist] from [positionMs] into [selectedSong]. [source] says where the songs came from. */
+    fun playSong(
+        selectedSong: Song,
+        playlist: List<Song>? = null,
+        source: QueueSource = QueueSource.Library,
+        positionMs: Long = 0L
+    ) {
         // Always reset shuffle when starting a new queue
         isShuffleOn = false
         originalOrder = emptyList()
+        hasFinished = false
         browser?.shuffleModeEnabled = false
         dismissedQueue = null
         removedSong = null
@@ -184,16 +213,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         currentSongId = selectedSong.songId
 
         val player = browser ?: return
-        if (!playlist.isNullOrEmpty()) {
-            val mediaItems = playlist.map { it.toMediaItem() }
-            val startIndex = playlist.indexOfFirst { it.songId == selectedSong.songId }.coerceAtLeast(0)
-            player.setMediaItems(mediaItems, startIndex, 0L)
-        } else {
-            player.setMediaItem(selectedSong.toMediaItem())
-        }
-
+        // Before the songs, as it can't be changed once a vinyl is in the queue
         repeatMode = Player.REPEAT_MODE_OFF
         player.repeatMode = repeatMode
+
+        val songs = if (playlist.isNullOrEmpty()) listOf(selectedSong) else playlist
+        val startIndex = songs.indexOfFirst { it.songId == selectedSong.songId }.coerceAtLeast(0)
+        player.setMediaItems(songs.map { it.toMediaItem(side = source.side) }, startIndex, positionMs)
         player.prepare()
         player.play()
     }
@@ -206,10 +232,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
         // A finished song ignores play until it is moved back to its start
         if (player.playbackState == Player.STATE_ENDED) {
-            player.seekToDefaultPosition()
+            // A side starts again from its first song
+            if (playingSide != null) player.seekTo(0, 0L) else player.seekToDefaultPosition()
             currentPosition = 0L
         }
         player.play()
+    }
+
+    fun resume() {
+        if (browser?.isPlaying == false) togglePlayPause()
     }
 
     fun seekTo(position: Long) {
@@ -246,6 +277,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         currentSongId = null
         currentQueue = emptyList()
         currentQueueIndex = -1
+        playingSide = null
+        hasFinished = false
         isShuffleOn = false
         originalOrder = emptyList()
     }
@@ -280,15 +313,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     // Navigation
 
     fun skipToNext() {
-        browser?.seekToNext()
+        if (canSkip) browser?.seekToNext()
     }
 
     fun skipToPrevious() {
-        browser?.seekToPrevious()
+        if (canSkip) browser?.seekToPrevious()
     }
 
     fun skipToPreviousForce() {
-        val player = browser ?: return
+        val player = browser?.takeIf { canSkip } ?: return
         if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
         else player.seekTo(0L)
     }
@@ -301,6 +334,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     // Repeat & Shuffle
 
     fun toggleRepeatMode() {
+        if (!canSkip) return
         val nextMode = when (repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
@@ -315,7 +349,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
      * player's own shuffle mode stays off. Otherwise it would play in a different, hidden order.
      */
     fun toggleShuffle() {
-        val player = browser ?: return
+        val player = browser?.takeIf { canSkip } ?: return
         player.shuffleModeEnabled = false
         updateQueue()
 
@@ -336,7 +370,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     fun addAlbumToQueue(songs: List<Song>) {
         val player = browser ?: return
-        if (songs.isEmpty()) return
+        if (songs.isEmpty() || !canAddToQueue) return
         prepareIfQueueEmpty(player)
 
         val entries = songs.map { QueueEntry(it.songId) }
@@ -346,7 +380,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun addToNext(song: Song) {
-        val player = browser ?: return
+        val player = browser?.takeIf { canAddToQueue } ?: return
         prepareIfQueueEmpty(player)
 
         val entry = QueueEntry(song.songId)
@@ -364,7 +398,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Takes a song out of the queue. The song playing now cannot be removed. [undoRemove] puts it back. */
     fun removeFromQueue(index: Int) {
         val player = browser ?: return
-        if (index !in currentQueue.indices || index == currentQueueIndex) return
+        if (!canSkip || index !in currentQueue.indices || index == currentQueueIndex) return
         removedSong = RemovedSong(player.getMediaItemAt(index), index)
         player.removeMediaItem(index)
         updateQueue()
@@ -383,7 +417,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
-        if (fromIndex !in currentQueue.indices || toIndex !in currentQueue.indices) return
+        if (!canSkip || fromIndex !in currentQueue.indices || toIndex !in currentQueue.indices) return
         browser?.moveMediaItem(fromIndex, toIndex)
         updateQueue()
     }
@@ -391,6 +425,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     // Internal Helpers
 
     private fun prepareIfQueueEmpty(player: MediaBrowser) {
+        // A side that has finished makes way for a new queue
+        if (playingSide != null) {
+            player.stop()
+            player.clearMediaItems()
+            updateQueue()
+        }
         if (player.mediaItemCount > 0) return
         dismissedQueue = null
         queueSource = QueueSource.Library
@@ -426,6 +466,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             )
         }
         currentQueueIndex = if (currentQueue.isEmpty()) -1 else player.currentMediaItemIndex
+        playingSide = if (currentQueue.isEmpty()) null else player.currentMediaItem?.playingSide
     }
 
     /** Saves the queue and position, for continue listening. Called on pause and song change. */
@@ -459,7 +500,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     // The player hands items back without their file, but the request still says where it is
     private fun MediaItem.withFile(): MediaItem = buildUpon().setUri(requestMetadata.mediaUri).build()
 
-    private fun Song.toMediaItem(entry: QueueEntry = QueueEntry(songId)): MediaItem {
+    private fun Song.toMediaItem(entry: QueueEntry = QueueEntry(songId), side: PlayingSide? = null): MediaItem {
         val file = Uri.fromFile(File(this.filePath))
         return MediaItem.Builder()
             .setMediaId(this.songId)
@@ -470,7 +511,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     .setTitle(this.title)
                     .setArtist(this.artists)
                     .setArtworkUri(this.songArtUri?.toUri())
-                    .setExtras(Bundle().apply { putString(EXTRA_QUEUE_ENTRY_ID, entry.entryId) })
+                    .setExtras(Bundle().apply {
+                        putString(EXTRA_QUEUE_ENTRY_ID, entry.entryId)
+                        if (side != null) putPlayingSide(side)
+                    })
                     .build()
             )
             .build()

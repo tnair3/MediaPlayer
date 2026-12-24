@@ -208,6 +208,7 @@ fun SongSheet(
                             label = "Play next",
                             shape = RoundedCornerShape(topStart = big, topEnd = small, bottomEnd = small, bottomStart = small),
                             onClick = { playbackViewModel.addToNext(song); onDismiss() },
+                            enabled = playbackViewModel.canAddToQueue,
                             modifier = Modifier.weight(1f)
                         )
                         ActionTile(
@@ -215,6 +216,7 @@ fun SongSheet(
                             label = "Add to queue",
                             shape = RoundedCornerShape(topStart = small, topEnd = big, bottomEnd = small, bottomStart = small),
                             onClick = { playbackViewModel.addToQueue(song); onDismiss() },
+                            enabled = playbackViewModel.canAddToQueue,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -330,27 +332,29 @@ private fun ActionTile(
     label: String,
     shape: Shape,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
+    val colour = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f)
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .heightIn(min = 84.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = colour,
             modifier = Modifier.size(22.dp)
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = colour,
             modifier = Modifier.padding(top = 12.dp)
         )
     }

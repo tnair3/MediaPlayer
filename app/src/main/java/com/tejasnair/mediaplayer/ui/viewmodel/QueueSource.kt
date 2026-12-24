@@ -1,5 +1,6 @@
 package com.tejasnair.mediaplayer.ui.viewmodel
 
+import com.tejasnair.mediaplayer.data.local.files.PlayingSide
 import com.tejasnair.mediaplayer.data.model.PlaybackSession
 import com.tejasnair.mediaplayer.data.model.PlaybackSource
 import com.tejasnair.mediaplayer.data.model.joinSongIds
@@ -8,14 +9,18 @@ import com.tejasnair.mediaplayer.data.model.joinSongIds
 data class QueueSource(
     val type: PlaybackSource,
     val id: String? = null,
-    val artist: String? = null
+    val artist: String? = null,
+    val sideId: String? = null
 ) {
+    /** The side being played, for a vinyl. */
+    val side: PlayingSide? get() = if (id != null && sideId != null) PlayingSide(id, sideId) else null
+
     companion object {
         val Library = QueueSource(PlaybackSource.LIBRARY)
         val Favourites = QueueSource(PlaybackSource.FAVOURITES)
         fun album(name: String, artist: String) = QueueSource(PlaybackSource.ALBUM, name, artist)
         fun playlist(playlistId: String) = QueueSource(PlaybackSource.PLAYLIST, playlistId)
-        fun vinyl(vinylId: String) = QueueSource(PlaybackSource.VINYL, vinylId)
+        fun vinyl(vinylId: String, sideId: String) = QueueSource(PlaybackSource.VINYL, vinylId, sideId = sideId)
     }
 }
 

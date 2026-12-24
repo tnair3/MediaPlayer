@@ -195,8 +195,10 @@ private fun PlaylistPage(
                             optionsLabel = "Playlist options",
                             moreButtons = { EditButton(isEditing, onClick = ::toggleEditing) }
                         ) { choose ->
-                            StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") {
-                                choose { playbackViewModel.addAlbumToQueue(songs) }
+                            if (playbackViewModel.canAddToQueue) {
+                                StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") {
+                                    choose { playbackViewModel.addAlbumToQueue(songs) }
+                                }
                             }
                             StyledDropdownItem(
                                 icon = if (playlist.sortByTitle) R.drawable.sort else R.drawable.sort_name,

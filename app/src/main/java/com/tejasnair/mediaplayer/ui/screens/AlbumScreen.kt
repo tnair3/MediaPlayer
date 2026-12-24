@@ -112,7 +112,9 @@ fun AlbumScreen(
                                 isPinned = isPinned,
                                 onBack = { navController.navigateUp() },
                                 onTogglePin = { libraryViewModel.togglePin(PinType.ALBUM, albumName, albumArtist) },
-                                onAddToQueue = { playbackViewModel.addAlbumToQueue(songs) },
+                                onAddToQueue = if (!playbackViewModel.canAddToQueue) null else {
+                                    { playbackViewModel.addAlbumToQueue(songs) }
+                                },
                                 onOpenDialog = { openDialog = it }
                             )
                         }
@@ -188,7 +190,7 @@ private fun AlbumButtons(
     isPinned: Boolean,
     onBack: () -> Unit,
     onTogglePin: () -> Unit,
-    onAddToQueue: () -> Unit,
+    onAddToQueue: (() -> Unit)?,
     onOpenDialog: (AlbumDialog) -> Unit
 ) {
     CollectionButtons(
@@ -197,7 +199,9 @@ private fun AlbumButtons(
         onTogglePin = onTogglePin,
         optionsLabel = "Album options"
     ) { choose ->
-        StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") { choose(onAddToQueue) }
+        if (onAddToQueue != null) {
+            StyledDropdownItem(R.drawable.song_options_addtoqueue, "Add to queue") { choose(onAddToQueue) }
+        }
         StyledDropdownItem(R.drawable.song_options_playlist, "Add to playlist") {
             choose { onOpenDialog(AlbumDialog.PLAYLISTS) }
         }

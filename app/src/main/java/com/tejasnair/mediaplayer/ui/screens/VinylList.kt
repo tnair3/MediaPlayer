@@ -118,7 +118,7 @@ internal fun trackLabel(sideIndex: Int, trackIndex: Int): String =
 internal fun VinylList(
     vinyl: VinylDraft,
     sides: List<ShownSide>,
-    firstSide: ShownSide?,
+    mainSide: ShownSide?,
     edit: EditProgress,
     listState: LazyListState,
     currentSongId: String?,
@@ -175,7 +175,7 @@ internal fun VinylList(
             when (row) {
                 is VinylRow.SideTop -> SideTop(
                     shown = row.shown,
-                    isMain = row.shown == firstSide,
+                    isMain = row.shown == mainSide,
                     canRemove = sides.size > 1,
                     edit = edit,
                     onRename = { onChange(vinyl.withSideName(row.shown.side.sideId, it)) },

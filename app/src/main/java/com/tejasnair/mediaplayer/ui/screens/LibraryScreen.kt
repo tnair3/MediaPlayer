@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.tejasnair.mediaplayer.R
+import com.tejasnair.mediaplayer.data.model.VinylSummary
 import com.tejasnair.mediaplayer.ui.components.ActionPill
 import com.tejasnair.mediaplayer.ui.components.EmptyLibrary
 import com.tejasnair.mediaplayer.ui.components.FilterRow
@@ -102,11 +103,18 @@ fun LibraryScreen(
         )
     }
 
-    fun playSide(vinylId: String, sideId: String) {
+    /** Carries on from where the vinyl got to. */
+    fun playVinyl(summary: VinylSummary) {
+        val vinylId = summary.vinyl.vinylId
+        val start = summary.start ?: return
         coroutineScope.launch {
-            val side = libraryViewModel.getSongsInVinylSide(sideId).first()
-            val firstSong = side.firstOrNull() ?: return@launch
-            playbackViewModel.playSong(firstSong, side, source = QueueSource.vinyl(vinylId))
+            if (playbackViewModel.isOnTurntable(vinylId)) {
+                playbackViewModel.resume()
+            } else {
+                val songs = libraryViewModel.getSongsInVinylSide(start.sideId).first()
+                val song = songs.find { it.songId == start.songId } ?: return@launch
+                playbackViewModel.playSong(song, songs, QueueSource.vinyl(vinylId, start.sideId), start.positionMs)
+            }
             onOpenPlayer()
         }
     }
@@ -190,7 +198,8 @@ fun LibraryScreen(
                                         gridState = vinylsState,
                                         headerHeight = headerHeight,
                                         navController = navController,
-                                        onPlaySide = ::playSide
+                                        playbackViewModel = playbackViewModel,
+                                        onPlay = ::playVinyl
                                     )
                                 }
                             }

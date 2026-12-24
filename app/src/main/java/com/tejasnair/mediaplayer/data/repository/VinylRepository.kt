@@ -59,8 +59,11 @@ class VinylRepository(
     suspend fun saveVinylProgress(vinylId: String, sideId: String, songId: String, positionMs: Long) =
         vinylDao.updateVinylProgress(vinylId, sideId, songId, positionMs)
 
-    suspend fun clearVinylProgress(vinylId: String) =
-        vinylDao.updateVinylProgress(vinylId, sideId = null, songId = null, positionMs = 0L)
+    /** Moves on to the start of the next side, or back to the beginning after the last one. */
+    suspend fun finishSide(vinylId: String, sideId: String) {
+        val next = vinylDao.getDraft(vinylId)?.sideAfter(sideId)
+        vinylDao.updateVinylProgress(vinylId, next?.sideId, next?.songIds?.first(), positionMs = 0L)
+    }
 
     /** Each side's songs by the side's ID. Sides without songs are left out. */
     fun getSongsBySide(vinylId: String): Flow<Map<String, List<Song>>> =

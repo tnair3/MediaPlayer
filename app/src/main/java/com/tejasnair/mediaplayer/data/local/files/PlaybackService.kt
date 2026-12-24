@@ -15,9 +15,32 @@ import androidx.media3.session.MediaSessionService
 
 // 3. Local Project Imports
 import com.tejasnair.mediaplayer.MainActivity
+import com.tejasnair.mediaplayer.data.local.database.MusicDatabase
+import com.tejasnair.mediaplayer.data.repository.VinylRepository
+
+// 4. Coroutines
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
+
+    private val vinyls by lazy {
+        VinylRepository(MusicDatabase.getDatabase(applicationContext).vinylDao(), applicationContext)
+    }
+
+    // Not cancelled with the service, so the last place is still saved when the app is closed
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val saving = Mutex()
+
+    /** One at a time, so an older place can't replace a newer one. */
+    private fun saveInOrder(save: suspend () -> Unit) {
+        saveScope.launch { saving.withLock { save() } }
+    }
 
     // This is where you'll link your existing ExoPlayer
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -48,7 +71,15 @@ class PlaybackService : MediaSessionService() {
             setWakeMode(PowerManager.PARTIAL_WAKE_LOCK)
         }.build()
 
-        mediaSession = MediaSession.Builder(this, player)
+        player.addListener(SideProgress(
+            player = player,
+            onProgress = { side, songId, position ->
+                saveInOrder { vinyls.saveVinylProgress(side.vinylId, side.sideId, songId, position) }
+            },
+            onFinished = { side -> saveInOrder { vinyls.finishSide(side.vinylId, side.sideId) } }
+        ))
+
+        mediaSession = MediaSession.Builder(this, SidePlayer(player))
             .setSessionActivity(pendingIntent)
             .build()
     }

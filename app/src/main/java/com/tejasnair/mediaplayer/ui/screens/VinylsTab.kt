@@ -60,6 +60,7 @@ import com.tejasnair.mediaplayer.ui.theme.LocalAppearance
 import com.tejasnair.mediaplayer.ui.theme.SongTheme
 import com.tejasnair.mediaplayer.ui.theme.glowAndDots
 import com.tejasnair.mediaplayer.ui.theme.rememberArtworkSeed
+import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 
 private const val MAX_FEATURED_SIDES = 4
 
@@ -71,7 +72,8 @@ fun VinylsTab(
     gridState: LazyGridState,
     headerHeight: Dp,
     navController: NavController,
-    onPlaySide: (vinylId: String, sideId: String) -> Unit
+    playbackViewModel: PlaybackViewModel,
+    onPlay: (VinylSummary) -> Unit
 ) {
     val others = if (featured == null) vinyls else vinyls.filter { it.vinyl.vinylId != featured.vinyl.vinylId }
 
@@ -91,7 +93,8 @@ fun VinylsTab(
                         summary = featured,
                         onOpen = { open(featured) },
                         onEdit = { navController.openVinylEditor(featured.vinyl.vinylId) },
-                        onPlaySide = { side -> onPlaySide(featured.vinyl.vinylId, side.sideId) }
+                        playbackViewModel = playbackViewModel,
+                        onPlay = { onPlay(featured) }
                     )
                 }
             }
@@ -149,11 +152,14 @@ private fun FeaturedVinyl(
     summary: VinylSummary,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
-    onPlaySide: (SideSummary) -> Unit
+    playbackViewModel: PlaybackViewModel,
+    onPlay: () -> Unit
 ) {
     val colours = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
-    val firstSide = summary.firstSide
+    val start = summary.start
+    val isOnTurntable = playbackViewModel.isOnTurntable(summary.vinyl.vinylId)
+    val playingSide = summary.sides.find { isOnTurntable && it.sideId == playbackViewModel.playingSide?.sideId }
     val flight = rememberSleeveFlight(summary)
     // The Black theme keeps its cards plain
     val glow = if (LocalAppearance.current.theme == AppTheme.BLACK) colours.surfaceContainer else colours.primaryContainer
@@ -204,7 +210,7 @@ private fun FeaturedVinyl(
             )
         }
 
-        if (firstSide == null) {
+        if (start == null) {
             Text(
                 text = "no songs yet",
                 style = MaterialTheme.typography.bodySmall,
@@ -214,7 +220,7 @@ private fun FeaturedVinyl(
         } else {
             SideBars(summary.sides, modifier = Modifier.padding(top = 18.dp, bottom = 18.dp))
             Button(
-                onClick = { onPlaySide(firstSide) },
+                onClick = onPlay,
                 shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -222,7 +228,16 @@ private fun FeaturedVinyl(
             ) {
                 Icon(painterResource(R.drawable.song_play), null, Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Play ${firstSide.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = playLabel(
+                        side = playingSide?.name ?: start.sideName,
+                        isOnTurntable = isOnTurntable,
+                        isPlaying = playbackViewModel.isPlaying,
+                        isPartWay = start.isPartWay
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

@@ -532,7 +532,8 @@ private fun ColumnScope.Artwork(
                     }
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(playbackViewModel.canSkip) {
+                if (!playbackViewModel.canSkip) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         if (offsetX > swipeThreshold) playbackViewModel.skipToPreviousForce()
@@ -642,8 +643,9 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
-    val hasNext = playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-            playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL
+    val hasNext = playbackViewModel.canSkip &&
+            (playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
+                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL)
 
     // The play button is a rounded square while playing and a circle while paused
     val playCorner by animateDpAsState(if (isPlaying) 26.dp else 41.dp, label = "playCorner")
@@ -660,6 +662,7 @@ private fun MainButtons(playbackViewModel: PlaybackViewModel, modifier: Modifier
             iconRes = R.drawable.song_previous,
             contentDescription = "Previous song",
             onClick = playbackViewModel::skipToPrevious,
+            enabled = playbackViewModel.canSkip,
             shape = CircleShape,
             colour = sideColour,
             contentColour = onSideColour,
@@ -721,6 +724,7 @@ private fun ToggleButtons(
             state = if (isShuffleOn) "On" else "Off",
             isOn = isShuffleOn,
             onClick = playbackViewModel::toggleShuffle,
+            enabled = playbackViewModel.canSkip,
             shape = RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner),
             modifier = Modifier.weight(1f)
         )
@@ -738,6 +742,7 @@ private fun ToggleButtons(
             },
             isOn = repeatMode != Player.REPEAT_MODE_OFF,
             onClick = playbackViewModel::toggleRepeatMode,
+            enabled = playbackViewModel.canSkip,
             shape = RoundedCornerShape(inner),
             modifier = Modifier.weight(1f)
         )
@@ -761,7 +766,8 @@ private fun ToggleButton(
     isOn: Boolean,
     onClick: () -> Unit,
     shape: Shape,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val colour by animateColorAsState(
         if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -780,6 +786,7 @@ private fun ToggleButton(
         colour = colour,
         contentColour = contentColour,
         iconSize = 23,
+        enabled = enabled,
         modifier = modifier.semantics { if (state != null) stateDescription = state }
     )
 }

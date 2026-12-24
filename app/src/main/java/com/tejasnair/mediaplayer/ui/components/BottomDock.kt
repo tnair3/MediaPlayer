@@ -398,8 +398,9 @@ internal fun MiniPlayer(
     val isPlaying = playbackViewModel.isPlaying
     val duration = playbackViewModel.duration
     val hasFinished = !isPlaying && duration in 1..playbackViewModel.currentPosition
-    val hasNext = playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
-            playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL
+    val hasNext = playbackViewModel.canSkip &&
+            (playbackViewModel.currentQueueIndex < playbackViewModel.currentQueue.lastIndex ||
+                    playbackViewModel.repeatMode == Player.REPEAT_MODE_ALL)
 
     Column(
         modifier = modifier
