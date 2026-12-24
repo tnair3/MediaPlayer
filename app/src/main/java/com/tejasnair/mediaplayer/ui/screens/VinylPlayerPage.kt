@@ -27,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +57,9 @@ import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 
+/** How fast the record turns while it is wound along, compared to playing. */
+private const val WIND_SPIN = 6f
+
 /** The time into a side, from the time into one of its tracks. */
 internal fun timeIntoSide(lengths: List<Long>, track: Int, positionMs: Long): Long =
     lengths.take(track.coerceAtLeast(0)).sum() + positionMs.coerceIn(0L, lengths.getOrElse(track) { 0L })
@@ -80,10 +85,28 @@ internal fun VinylPlayerPage(
     val next = flipping.takeIf { isPastHalfway }
     val queue = playbackViewModel.currentQueue
     val songs = next?.songs ?: remember(queue, songsById) { queue.mapNotNull { songsById[it.songId] } }
-    val track = if (next != null) 0 else playbackViewModel.currentQueueIndex.coerceAtLeast(0)
-    val positionMs = if (next != null) 0L else playbackViewModel.currentPosition
-    val hasFinished = playbackViewModel.hasFinished && next == null
-    val isPlaying = playbackViewModel.isPlaying && flipping == null
+    val lengths = songs.map { it.duration }
+    val length = lengths.sum()
+
+    val winder = remember { SideWinder() }
+    var playsAfterWinding by remember { mutableStateOf(false) }
+    val hasFinished = playbackViewModel.hasFinished && next == null && !winder.isWinding
+    // The music pauses while winding, but the buttons shouldn't flicker
+    val isPlaying = if (winder.isWinding) playsAfterWinding else playbackViewModel.isPlaying && flipping == null
+
+    val playingTrack = playbackViewModel.currentQueueIndex.coerceAtLeast(0)
+    val time = when {
+        next != null -> 0L
+        winder.isWinding -> winder.timeMs
+        hasFinished -> length
+        else -> timeIntoSide(lengths, playingTrack, playbackViewModel.currentPosition)
+    }
+    val progress = if (length > 0) time / length.toFloat() else 0f
+    val track = when {
+        next != null -> 0
+        winder.isWinding -> trackAt(lengths, time).first
+        else -> playingTrack
+    }
 
     val sideId = next?.source?.sideId ?: playbackViewModel.playingSide?.sideId
     val sideName = summary.sides.find { it.sideId == sideId }?.name ?: "this side"
@@ -92,10 +115,19 @@ internal fun VinylPlayerPage(
     // With two sides, flipping either way gives the same one
     val previousSide = sideId?.let(summary::sideBefore)?.takeIf { it != nextSide && songsOn(it).isNotEmpty() }
 
-    val lengths = songs.map { it.duration }
-    val length = lengths.sum()
-    val time = if (hasFinished) length else timeIntoSide(lengths, track, positionMs)
-    val progress = if (length > 0) time / length.toFloat() else 0f
+    fun endWinding(timeMs: Long, play: Boolean) {
+        val (newTrack, position) = trackAt(lengths, timeMs)
+        playbackViewModel.endWinding(newTrack, position, play)
+    }
+
+    suspend fun wind(direction: Int) {
+        if (winder.isWinding) return // The other button is already held
+        playsAfterWinding = playbackViewModel.startWinding()
+        winder.wind(direction, fromMs = time, lengthMs = length) { endWinding(it, playsAfterWinding) }
+    }
+
+    fun step(deltaMs: Long) =
+        endWinding(windTime(time.toFloat(), deltaMs.toFloat(), length).toLong(), playbackViewModel.startWinding())
 
     fun flipTo(side: SideSummary, isBack: Boolean) = playbackViewModel.flipTo(
         songs = songsOn(side),
@@ -126,21 +158,41 @@ internal fun VinylPlayerPage(
             PlayerRoundButton(R.drawable.song_list, "Track list", onOpenTracks)
         }
 
-        Turntable(
-            cover = cover,
-            isPlaying = isPlaying,
-            progress = progress,
-            flip = flip,
-            isFlippingBack = flipping?.isBack == true,
-            spin = spin,
-            labelAlpha = labelAlpha,
-            onLabelPositioned = onLabelPositioned,
+        Box(
             modifier = Modifier
                 .padding(top = 14.dp)
                 // Shrinks on short screens so the buttons always fit
                 .weight(1f, fill = false)
                 .aspectRatio(1f, matchHeightConstraintsFirst = true)
-        )
+        ) {
+            Turntable(
+                cover = cover,
+                speed = if (winder.isWinding) winder.direction * WIND_SPIN else if (isPlaying) 1f else 0f,
+                isDown = isPlaying || winder.isWinding,
+                progress = progress,
+                flip = flip,
+                isFlippingBack = flipping?.isBack == true,
+                spin = spin,
+                labelAlpha = labelAlpha,
+                onLabelPositioned = onLabelPositioned,
+                modifier = Modifier.fillMaxSize()
+            )
+            // In the corners that the round record leaves free
+            WindButton(
+                isForward = false,
+                enabled = flipping == null,
+                onWind = { wind(-1) },
+                onStep = { step(-WIND_STEP_MS) },
+                modifier = Modifier.align(Alignment.BottomStart)
+            )
+            WindButton(
+                isForward = true,
+                enabled = flipping == null && !hasFinished,
+                onWind = { wind(1) },
+                onStep = { step(WIND_STEP_MS) },
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
 
         val song = songs.getOrNull(track)
         SideInfo(
@@ -169,7 +221,7 @@ internal fun VinylPlayerPage(
             onRestart = { playbackViewModel.playFromQueue(0) },
             onTogglePlay = playbackViewModel::togglePlayPause,
             onFlip = ::flipTo,
-            enabled = flipping == null,
+            enabled = flipping == null && !winder.isWinding,
             modifier = Modifier.padding(top = 20.dp)
         )
     }

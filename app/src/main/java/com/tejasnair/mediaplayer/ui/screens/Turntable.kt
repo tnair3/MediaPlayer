@@ -2,7 +2,9 @@ package com.tejasnair.mediaplayer.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -63,13 +65,15 @@ internal fun armAngle(progress: Float): Float = ARM_START + (ARM_END - ARM_START
 internal fun flipAngle(progress: Float): Float = if (progress < 0.5f) progress * 180f else progress * 180f - 180f
 
 /**
- * A record that spins while it plays, with an arm that follows [progress] through the side.
+ * A record that spins at [speed], where 1 is playing and less than 0 is backwards. While [isDown], the arm
+ * follows [progress] through the side.
  * [spin] is how far round it is. It is kept outside, so the cover can straighten up as the player closes.
  */
 @Composable
 internal fun Turntable(
     cover: String?,
-    isPlaying: Boolean,
+    speed: Float,
+    isDown: Boolean,
     progress: Float,
     flip: Animatable<Float, *>,
     isFlippingBack: Boolean,
@@ -81,7 +85,7 @@ internal fun Turntable(
     val colours = MaterialTheme.colorScheme
     val reportPosition by rememberUpdatedState(onLabelPositioned)
     DisposableEffect(Unit) { onDispose { reportPosition(null) } }
-    Spin(isPlaying, spin)
+    Spin(speed, spin)
 
     Box(modifier = modifier) {
         Box(
@@ -127,7 +131,7 @@ internal fun Turntable(
                     .onGloballyPositioned { reportPosition(it) }
             )
         }
-        Arm(isDown = isPlaying, progress = progress)
+        Arm(isDown = isDown, progress = progress)
     }
 }
 
@@ -145,22 +149,22 @@ private fun sheen() = Brush.sweepGradient(
 
 /** Turns the record, taking a moment to get up to speed and to stop. Still when animations are off. */
 @Composable
-private fun Spin(isPlaying: Boolean, spin: MutableFloatState) {
-    val speed = remember { FloatArray(1) }
-    LaunchedEffect(isPlaying) {
+private fun Spin(speed: Float, spin: MutableFloatState) {
+    val current = remember { FloatArray(1) }
+    LaunchedEffect(speed) {
         if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-        val target = if (isPlaying) 360f / SPIN_MILLIS else 0f
+        val target = speed * 360f / SPIN_MILLIS
         var last = withFrameNanos { it }
-        while (isPlaying || abs(speed[0]) > 0.0005f) {
+        while (speed != 0f || abs(current[0]) > 0.0005f) {
             withFrameNanos { now ->
                 // A long gap, such as the screen being off, isn't a big turn
                 val millis = ((now - last) / 1_000_000f).coerceAtMost(50f)
                 last = now
-                speed[0] += (target - speed[0]) * (millis / 300f).coerceAtMost(1f)
-                spin.floatValue = (spin.floatValue + speed[0] * millis) % 360f
+                current[0] += (target - current[0]) * (millis / 300f).coerceAtMost(1f)
+                spin.floatValue = (spin.floatValue + current[0] * millis).mod(360f)
             }
         }
-        speed[0] = 0f
+        current[0] = 0f
     }
 }
 
@@ -169,7 +173,8 @@ private fun BoxScope.Arm(isDown: Boolean, progress: Float) {
     val colours = MaterialTheme.colorScheme
     val angle by animateFloatAsState(
         targetValue = if (isDown) armAngle(progress) else ARM_LIFTED,
-        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        // A spring, as it also has to keep up while the side is wound along
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "arm"
     )
 

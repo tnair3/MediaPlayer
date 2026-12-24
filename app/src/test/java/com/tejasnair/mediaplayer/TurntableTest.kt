@@ -4,6 +4,9 @@ import com.tejasnair.mediaplayer.ui.components.nearestTurn
 import com.tejasnair.mediaplayer.ui.screens.armAngle
 import com.tejasnair.mediaplayer.ui.screens.flipAngle
 import com.tejasnair.mediaplayer.ui.screens.timeIntoSide
+import com.tejasnair.mediaplayer.ui.screens.trackAt
+import com.tejasnair.mediaplayer.ui.screens.windSpeed
+import com.tejasnair.mediaplayer.ui.screens.windTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +21,24 @@ class TurntableTest {
         assertEquals(150L, timeIntoSide(lengths, 1, 50L))
         assertEquals(600L, timeIntoSide(lengths, 2, 9_000L))
         assertEquals(0L, timeIntoSide(emptyList(), 0, 50L))
+    }
+
+    @Test
+    fun winding_landsOnTheTrackAtThatTime() {
+        assertEquals(0 to 99L, trackAt(lengths, 99L))
+        assertEquals(1 to 0L, trackAt(lengths, 100L))
+        assertEquals(2 to 300L, trackAt(lengths, 600L))
+        assertEquals(0 to 0L, trackAt(emptyList(), 50L))
+        lengths.indices.forEach { track -> assertEquals(track to 5L, trackAt(lengths, timeIntoSide(lengths, track, 5L))) }
+    }
+
+    @Test
+    fun winding_speedsUpAndStaysOnTheSide() {
+        assertEquals(10f, windSpeed(0f))
+        assertEquals(40f, windSpeed(9_000f))
+        assertEquals(0f, windTime(500f, deltaMs = -900f, lengthMs = 60_000L))
+        assertEquals(59_000f, windTime(58_000f, deltaMs = 5_000f, lengthMs = 60_000L))
+        assertEquals(0f, windTime(0f, deltaMs = 5_000f, lengthMs = 400L))
     }
 
     @Test

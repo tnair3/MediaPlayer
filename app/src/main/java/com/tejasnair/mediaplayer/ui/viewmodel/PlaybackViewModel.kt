@@ -373,6 +373,25 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         browser?.play()
     }
 
+    /** Pauses while a side is wound along. Returns whether [endWinding] should play again. */
+    fun startWinding(): Boolean {
+        val playsAfter = isPlaying || hasFinished
+        browser?.pause()
+        return playsAfter
+    }
+
+    /** Puts the needle down at a place on the side that is playing. */
+    fun endWinding(index: Int, positionMs: Long, play: Boolean) {
+        if (flippingTo != null || index !in currentQueue.indices) return
+        browser?.seekTo(index, positionMs)
+        currentPosition = positionMs
+        hasFinished = false
+        if (play) {
+            browser?.play()
+            isPlaying = true // The player says so a moment later, which would make the buttons flicker
+        }
+    }
+
     // Repeat & Shuffle
 
     fun toggleRepeatMode() {
