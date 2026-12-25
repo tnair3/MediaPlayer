@@ -33,7 +33,8 @@ class VinylRepository(
     // One at a time, as each one also clears up the cover it replaces
     private val saving = Mutex()
 
-    suspend fun getDraft(vinylId: String): VinylDraft? = vinylDao.getDraft(vinylId)
+    // Waits for any cover that is being saved, so the draft doesn't start with the one it replaces
+    suspend fun getDraft(vinylId: String): VinylDraft? = saving.withLock { vinylDao.getDraft(vinylId) }
 
     /** Saves a new or edited vinyl in one go. */
     suspend fun saveVinyl(draft: VinylDraft) = withContext(Dispatchers.IO) {
@@ -46,6 +47,16 @@ class VinylRepository(
         val cover = if (picked == null) draft.cover else copyCover(picked.toUri(), draft.vinylId) ?: oldCover
         vinylDao.saveDraft(draft.copy(cover = cover))
         if (oldCover != null && oldCover != cover) CoverGlow.deleteCover(oldCover)
+    }
+
+    /** Changes only the cover. If the picture can't be read, the vinyl keeps the one it has. */
+    suspend fun setCover(vinylId: String, picked: Uri) = withContext(Dispatchers.IO) {
+        saving.withLock {
+            val vinyl = vinylDao.getVinyl(vinylId) ?: return@withLock
+            val cover = copyCover(picked, vinylId) ?: return@withLock
+            vinylDao.updateVinylDetails(vinylId, vinyl.title, vinyl.artist, cover)
+            vinyl.coverArtUri?.let(CoverGlow::deleteCover)
+        }
     }
 
     suspend fun deleteVinyl(vinylId: String) = withContext(Dispatchers.IO) {

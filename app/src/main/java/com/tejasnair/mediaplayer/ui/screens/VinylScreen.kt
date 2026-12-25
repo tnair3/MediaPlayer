@@ -47,6 +47,7 @@ import com.tejasnair.mediaplayer.ui.components.FeatureVinylButton
 import com.tejasnair.mediaplayer.ui.components.HeaderButton
 import com.tejasnair.mediaplayer.ui.components.SongSheet
 import com.tejasnair.mediaplayer.ui.components.StatusBarFade
+import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.components.countOf
 import com.tejasnair.mediaplayer.ui.components.formatLongTime
 import com.tejasnair.mediaplayer.ui.components.headerScroll
@@ -277,7 +278,11 @@ private fun VinylPage(
     }
 
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
-        if (picked != null) onChange(vinyl.copy(cover = picked.toString()))
+        when {
+            picked == null -> {}
+            edit.isEditing -> onChange(vinyl.copy(cover = picked.toString()))
+            else -> libraryViewModel.setVinylCover(vinyl.vinylId, picked)
+        }
     }
 
     BackHandler(enabled = edit.isEditing && pickingForSide == null, onBack = ::stopEditing)
@@ -329,7 +334,14 @@ private fun VinylPage(
                         onChange = onChange,
                         onPickCover = { coverPicker.launch("image/*") },
                         buttons = {
-                            if (summary != null) VinylButtons(summary.vinyl, libraryViewModel, navController, onEdit)
+                            if (summary != null) VinylButtons(
+                                vinyl = summary.vinyl,
+                                libraryViewModel = libraryViewModel,
+                                navController = navController,
+                                onEdit = onEdit,
+                                onPickCover = { coverPicker.launch("image/*") },
+                                onDelete = { showDelete = true }
+                            )
                         },
                         playButton = {
                             val modifier = Modifier
@@ -449,7 +461,9 @@ private fun VinylButtons(
     vinyl: Vinyl,
     libraryViewModel: LibraryViewModel,
     navController: NavController,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onPickCover: () -> Unit,
+    onDelete: () -> Unit
 ) {
     val featured by libraryViewModel.featuredVinyl.collectAsState()
     val isPinned by remember(vinyl.vinylId) { libraryViewModel.isPinned(PinType.VINYL, vinyl.vinylId) }
@@ -459,9 +473,20 @@ private fun VinylButtons(
         isPinned = isPinned,
         onBack = { navController.navigateUp() },
         onTogglePin = { libraryViewModel.togglePin(PinType.VINYL, vinyl.vinylId) },
+        optionsLabel = "Vinyl options",
         moreButtons = {
             FeatureVinylButton(vinyl, featured?.vinyl, onFeature = libraryViewModel::setFeaturedVinyl)
             HeaderButton(R.drawable.options_edit, "Edit vinyl", onEdit)
         }
-    )
+    ) { choose ->
+        StyledDropdownItem(
+            icon = R.drawable.playlist_cover_add,
+            label = if (vinyl.coverArtUri == null) "Add image" else "Replace image"
+        ) {
+            choose(onPickCover)
+        }
+        StyledDropdownItem(R.drawable.options_delete, "Delete vinyl", tint = MaterialTheme.colorScheme.error) {
+            choose(onDelete)
+        }
+    }
 }

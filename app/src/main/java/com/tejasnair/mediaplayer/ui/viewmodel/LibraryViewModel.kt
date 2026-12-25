@@ -216,6 +216,10 @@ class LibraryViewModel(
         }
     }
 
+    fun setVinylCover(vinylId: String, picked: Uri) {
+        viewModelScope.launch { vinylRepository.setCover(vinylId, picked) }
+    }
+
     /** Features a vinyl in place of any other, or none of them when [vinylId] is null. */
     fun setFeaturedVinyl(vinylId: String?) {
         viewModelScope.launch { settings.setFeaturedVinyl(vinylId) }
