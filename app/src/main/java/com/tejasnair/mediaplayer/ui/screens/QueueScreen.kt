@@ -74,7 +74,6 @@ import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.ui.components.PlayingBars
 import com.tejasnair.mediaplayer.ui.components.UndoBar
-import com.tejasnair.mediaplayer.ui.components.formatTime
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import kotlinx.coroutines.delay
@@ -250,48 +249,8 @@ fun QueueScreen(
     }
 }
 
-/** The tracks on the side of a vinyl that is playing. They stay in order, so there is nothing to drag or remove. */
 @Composable
-internal fun SideTracksScreen(
-    sideName: String,
-    songsById: Map<String, Song>,
-    playbackViewModel: PlaybackViewModel,
-    onBack: () -> Unit
-) {
-    val tracks = playbackViewModel.currentQueue.mapIndexedNotNull { index, entry ->
-        songsById[entry.songId]?.let { QueuedSong(index, entry.entryId, it) }
-    }
-    val length = tracks.sumOf { it.song.duration }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-    ) {
-        ListHeader(
-            title = sideName,
-            details = "${counted(tracks.size, "song")} · ${formatTime(length)}",
-            onBack = onBack
-        )
-        LazyColumn(contentPadding = listPadding(), modifier = Modifier.fillMaxSize()) {
-            items(tracks, key = { it.entryId }) { track ->
-                val isCurrent = track.queueIndex == playbackViewModel.currentQueueIndex && !playbackViewModel.hasFinished
-                QueueRow(
-                    song = track.song,
-                    kind = if (isCurrent) RowKind.CURRENT else RowKind.UPCOMING,
-                    isPlaying = isCurrent && playbackViewModel.isPlaying,
-                    onClick = {
-                        if (isCurrent) playbackViewModel.togglePlayPause()
-                        else playbackViewModel.playFromQueue(track.queueIndex)
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ListHeader(title: String, details: String, onBack: () -> Unit) {
+internal fun ListHeader(title: String, details: String, onBack: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -318,7 +277,7 @@ private fun ListHeader(title: String, details: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun listPadding() = PaddingValues(
+internal fun listPadding() = PaddingValues(
     start = 14.dp,
     end = 14.dp,
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp

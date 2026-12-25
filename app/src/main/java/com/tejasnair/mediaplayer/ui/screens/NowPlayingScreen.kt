@@ -211,7 +211,8 @@ fun NowPlayingScreen(
 
             if (isQueue && vinyl != null) {
                 SideTracksScreen(
-                    sideName = vinyl.sides.find { it.sideId == side.sideId }?.name ?: "this side",
+                    vinyl = vinyl,
+                    playingSideId = side.sideId,
                     songsById = songsById,
                     playbackViewModel = playbackViewModel,
                     onBack = { showQueue = false }
