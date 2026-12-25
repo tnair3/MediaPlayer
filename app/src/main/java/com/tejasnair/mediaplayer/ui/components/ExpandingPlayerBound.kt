@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.tejasnair.mediaplayer.ui.screens.LabelFront
 import com.tejasnair.mediaplayer.ui.screens.NowPlayingScreen
 import com.tejasnair.mediaplayer.ui.theme.PlayerTheme
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
@@ -98,6 +99,7 @@ fun ExpandingPlayerBound(
                 var artInPlayer by remember { mutableStateOf<Rect?>(null) }
                 // How far round a record is, so its label straightens up on the way back to the mini player
                 val spin = remember { mutableFloatStateOf(0f) }
+                val turn = remember { CoverTurn() }
                 var playerLayout by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
                 fun frame() = playerFrame(state.expansion, card, full, cornerPx)
@@ -193,10 +195,8 @@ fun ExpandingPlayerBound(
 
                     val artFrom = state.miniArtBounds?.let { art -> state.miniBounds?.let { art.translate(-it.topLeft) } }
                     if (playing != null && artFrom != null) {
-                        AsyncImage(
-                            model = playing.cover,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                        val isOnRecord = playbackViewModel.playingSide != null
+                        Box(
                             modifier = Modifier
                                 .layout { measurable, constraints ->
                                     val to = artInPlayer
@@ -209,21 +209,52 @@ fun ExpandingPlayerBound(
                                         placeable.place(art.left.roundToInt(), art.top.roundToInt())
                                     }
                                 }
-                                .graphicsLayer {
-                                    // From a circle to the large cover's rounded square, or a record's round label
-                                    val isOnRecord = playbackViewModel.playingSide != null
-                                    val from = artFrom.width / 2
-                                    val to = if (isOnRecord) (artInPlayer?.width ?: 0f) / 2 * frame().scale
-                                    else cornerPx * frame().scale
-                                    if (isOnRecord) rotationZ = nearestTurn(spin.floatValue) * coverProgress(state.expansion)
-                                    shape = RoundedCornerShape(from + (to - from) * coverProgress(state.expansion))
-                                    clip = true
-                                }
-                        )
+                        ) {
+                            AsyncImage(
+                                model = playing.cover,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        // From a circle to the large cover's rounded square, or a record's round label
+                                        val from = artFrom.width / 2
+                                        val to = if (isOnRecord) (artInPlayer?.width ?: 0f) / 2 * frame().scale
+                                        else cornerPx * frame().scale
+                                        if (isOnRecord) {
+                                            val isAtRest = state.expansion >= 1f
+                                            rotationZ = turn.follow(spin.floatValue, isAtRest) * coverProgress(state.expansion)
+                                        }
+                                        shape = RoundedCornerShape(from + (to - from) * coverProgress(state.expansion))
+                                        clip = true
+                                    }
+                            )
+                            // Comes in with the rest of the record. The light stays still, so it is outside of the spin
+                            if (isOnRecord) LabelFront(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = fullPlayerFade(state.expansion) }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * How far a cover has to turn to match a spinning record. It picks the shorter way as it sets off, then
+ * keeps to it. Otherwise it would jump to the other side when the record passes half a turn on the way.
+ */
+internal class CoverTurn {
+    private var angle: Float? = null
+
+    fun follow(spin: Float, isAtRest: Boolean): Float {
+        val last = angle.takeUnless { isAtRest }
+        val next = if (last == null) nearestTurn(spin) else last + nearestTurn((spin - last).mod(360f))
+        angle = next
+        return next
     }
 }
 

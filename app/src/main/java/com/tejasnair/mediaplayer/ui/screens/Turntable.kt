@@ -135,6 +135,23 @@ internal fun Turntable(
     }
 }
 
+/**
+ * The hole and the light in front of a record's label, for a cover that is flying to or from it.
+ * They match the ones on the [Turntable], so it can't be seen when one takes over from the other.
+ */
+@Composable
+internal fun LabelFront(modifier: Modifier = Modifier) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize(HOLE_SIZE / LABEL_SIZE)
+                .background(MaterialTheme.colorScheme.background, CircleShape)
+        )
+        // The light goes out from the middle, so it is the same on the label as on the whole record
+        Box(modifier = Modifier.fillMaxSize().background(remember { sheen() }, CircleShape))
+    }
+}
+
 /** Two soft streaks of light across the record. */
 private fun sheen() = Brush.sweepGradient(
     0f to Color.Transparent,

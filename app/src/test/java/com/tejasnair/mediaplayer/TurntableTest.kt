@@ -1,5 +1,6 @@
 package com.tejasnair.mediaplayer
 
+import com.tejasnair.mediaplayer.ui.components.CoverTurn
 import com.tejasnair.mediaplayer.ui.components.nearestTurn
 import com.tejasnair.mediaplayer.ui.screens.armAngle
 import com.tejasnair.mediaplayer.ui.screens.flipAngle
@@ -59,5 +60,16 @@ class TurntableTest {
     fun cover_straightensTheShorterWay() {
         assertEquals(90f, nearestTurn(90f))
         assertEquals(-10f, nearestTurn(350f))
+    }
+
+    @Test
+    fun aFlyingCover_doesNotJumpAsTheRecordPassesHalfATurn() {
+        val turn = CoverTurn()
+        assertEquals(170f, turn.follow(170f, isAtRest = true), 0.01f)
+        assertEquals(190f, turn.follow(190f, isAtRest = false), 0.01f)
+        assertEquals(365f, turn.follow(5f, isAtRest = false), 0.01f)
+        // Once it has landed, it takes the shorter way again
+        assertEquals(-170f, turn.follow(190f, isAtRest = true), 0.01f)
+        assertEquals(-190f, turn.follow(170f, isAtRest = false), 0.01f)
     }
 }
