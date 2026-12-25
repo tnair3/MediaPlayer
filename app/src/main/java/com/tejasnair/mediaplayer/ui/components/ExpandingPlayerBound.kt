@@ -195,7 +195,10 @@ fun ExpandingPlayerBound(
 
                     val artFrom = state.miniArtBounds?.let { art -> state.miniBounds?.let { art.translate(-it.topLeft) } }
                     if (playing != null && artFrom != null) {
-                        val isOnRecord = playbackViewModel.playingSide != null
+                        val isOnRecord = holdWhileClosing(
+                            isCurrent = playbackViewModel.currentSongId != null,
+                            playbackViewModel.playingSide != null
+                        )
                         Box(
                             modifier = Modifier
                                 .layout { measurable, constraints ->

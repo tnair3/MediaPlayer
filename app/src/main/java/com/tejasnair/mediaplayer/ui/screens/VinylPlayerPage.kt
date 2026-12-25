@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +52,9 @@ import com.tejasnair.mediaplayer.R
 import com.tejasnair.mediaplayer.data.model.SideSummary
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.VinylSummary
+import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.components.formatTime
+import com.tejasnair.mediaplayer.ui.components.holdWhileClosing
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.QueueSource
 
@@ -83,18 +84,19 @@ internal fun VinylPlayerPage(
 
     // The new side's details come in as it turns to face the front
     val next = flipping.takeIf { isPastHalfway }
-    val queue = playbackViewModel.currentQueue
+    val isLoaded = playbackViewModel.currentQueue.isNotEmpty()
+    val queue = holdWhileClosing(isLoaded, playbackViewModel.currentQueue)
     val songs = next?.songs ?: remember(queue, songsById) { queue.mapNotNull { songsById[it.songId] } }
     val lengths = songs.map { it.duration }
     val length = lengths.sum()
 
     val winder = remember { SideWinder() }
     var playsAfterWinding by remember { mutableStateOf(false) }
-    val hasFinished = playbackViewModel.hasFinished && next == null && !winder.isWinding
+    val hasFinished = holdWhileClosing(isLoaded, playbackViewModel.hasFinished) && next == null && !winder.isWinding
     // The music pauses while winding, but the buttons shouldn't flicker
     val isPlaying = if (winder.isWinding) playsAfterWinding else playbackViewModel.isPlaying && flipping == null
 
-    val playingTrack = playbackViewModel.currentQueueIndex.coerceAtLeast(0)
+    val playingTrack = holdWhileClosing(isLoaded, playbackViewModel.currentQueueIndex).coerceAtLeast(0)
     val time = when {
         next != null -> 0L
         winder.isWinding -> winder.timeMs
@@ -108,12 +110,13 @@ internal fun VinylPlayerPage(
         else -> playingTrack
     }
 
-    val sideId = next?.source?.sideId ?: playbackViewModel.playingSide?.sideId
+    val playingSideId = holdWhileClosing(isLoaded, playbackViewModel.playingSide?.sideId)
+    val sideId = next?.source?.sideId ?: playingSideId
     val sideName = summary.sides.find { it.sideId == sideId }?.name ?: "this side"
     fun songsOn(side: SideSummary?) = side?.songIds.orEmpty().mapNotNull { songsById[it] }
     val nextSide = sideId?.let(summary::sideAfter)?.takeIf { songsOn(it).isNotEmpty() }
-    // With two sides, flipping either way gives the same one
-    val previousSide = sideId?.let(summary::sideBefore)?.takeIf { it != nextSide && songsOn(it).isNotEmpty() }
+    // With two sides this is the same one, but the record turns the other way
+    val previousSide = sideId?.let(summary::sideBefore)?.takeIf { songsOn(it).isNotEmpty() }
 
     fun endWinding(timeMs: Long, play: Boolean) {
         val (newTrack, position) = trackAt(lengths, timeMs)
@@ -142,20 +145,13 @@ internal fun VinylPlayerPage(
             .safeDrawingPadding()
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            PlayerRoundButton(R.drawable.chevron_down, "Close player", onClose)
-            Text(
-                text = summary.vinyl.title,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
-            )
-            PlayerRoundButton(R.drawable.song_list, "Track list", onOpenTracks)
+        TopRow(title = summary.vinyl.title, onClose = onClose) { choose ->
+            StyledDropdownItem(R.drawable.options_delete, "Dismiss playback", tint = MaterialTheme.colorScheme.error) {
+                choose {
+                    playbackViewModel.dismissQueue()
+                    onClose()
+                }
+            }
         }
 
         Box(
@@ -220,6 +216,7 @@ internal fun VinylPlayerPage(
             nextSide = nextSide,
             onRestart = { playbackViewModel.playFromQueue(0) },
             onTogglePlay = playbackViewModel::togglePlayPause,
+            onOpenTracks = onOpenTracks,
             onFlip = ::flipTo,
             enabled = flipping == null && !winder.isWinding,
             modifier = Modifier.padding(top = 20.dp)
@@ -310,8 +307,8 @@ private fun SideProgressBar(
 }
 
 /**
- * Restart, play and flip. With more than two sides there is a flip each way, and restart moves below.
- * At the end of a side play goes away, as there is nothing left to play on it.
+ * Restart, play and the track list, with the sides before and after below them if there are any others.
+ * At the end of a side the next one stands out instead of play, which would start the same side again.
  */
 @Composable
 private fun SideButtons(
@@ -322,27 +319,15 @@ private fun SideButtons(
     nextSide: SideSummary?,
     onRestart: () -> Unit,
     onTogglePlay: () -> Unit,
+    onOpenTracks: () -> Unit,
     onFlip: (side: SideSummary, isBack: Boolean) -> Unit,
     enabled: Boolean,
     modifier: Modifier
 ) {
     val colours = MaterialTheme.colorScheme
-    val hasBothWays = previousSide != null
+    val isNextUp = hasFinished && nextSide != null
     // The play button is a rounded square while playing and a circle while paused
     val playCorner by animateDpAsState(if (isPlaying) 26.dp else 41.dp, label = "playCorner")
-
-    @Composable
-    fun Restart(showLabel: Boolean, modifier: Modifier) = SideButton(
-        iconRes = R.drawable.song_restart,
-        label = "Restart $sideName",
-        showLabel = showLabel,
-        shape = RoundedCornerShape(26.dp),
-        colour = colours.surfaceContainerHigh,
-        contentColour = colours.onSurface,
-        onClick = onRestart,
-        enabled = enabled,
-        modifier = modifier
-    )
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier.fillMaxWidth()) {
         Row(
@@ -351,12 +336,53 @@ private fun SideButtons(
                 .fillMaxWidth()
                 .height(82.dp)
         ) {
-            if (previousSide != null) {
+            SideButton(
+                iconRes = R.drawable.song_restart,
+                label = "Restart $sideName",
+                shape = RoundedCornerShape(26.dp),
+                colour = colours.surfaceContainerHigh,
+                contentColour = colours.onSurface,
+                onClick = onRestart,
+                enabled = enabled,
+                modifier = Modifier.weight(1f)
+            )
+            SideButton(
+                iconRes = if (isPlaying) R.drawable.song_pause else R.drawable.song_play,
+                label = when {
+                    isPlaying -> "Lift the needle"
+                    hasFinished -> "Play $sideName again"
+                    else -> "Drop the needle"
+                },
+                shape = RoundedCornerShape(playCorner),
+                colour = if (isNextUp) colours.secondaryContainer else colours.primary,
+                contentColour = if (isNextUp) colours.onSecondaryContainer else colours.onPrimary,
+                onClick = onTogglePlay,
+                enabled = enabled,
+                iconSize = 32,
+                modifier = Modifier.weight(1.6f)
+            )
+            SideButton(
+                iconRes = R.drawable.song_queue,
+                label = "Track list",
+                shape = RoundedCornerShape(26.dp),
+                colour = colours.surfaceContainerHigh,
+                contentColour = colours.onSurface,
+                onClick = onOpenTracks,
+                enabled = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (previousSide != null && nextSide != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(62.dp)
+            ) {
                 SideButton(
                     iconRes = R.drawable.song_flip,
                     label = "Flip back to ${previousSide.name}",
-                    shownLabel = previousSide.name,
-                    showLabel = true,
+                    text = "Previous" to previousSide.name,
                     isMirrored = true,
                     shape = CircleShape,
                     colour = colours.secondaryContainer,
@@ -365,55 +391,34 @@ private fun SideButtons(
                     enabled = enabled,
                     modifier = Modifier.weight(1f)
                 )
-            } else {
-                Restart(showLabel = hasFinished, Modifier.weight(if (hasFinished) 1f else 0.8f))
-            }
-            if (!hasFinished) {
-                SideButton(
-                    iconRes = if (isPlaying) R.drawable.song_pause else R.drawable.song_play,
-                    label = if (isPlaying) "Lift the needle" else "Drop the needle",
-                    showLabel = false,
-                    shape = RoundedCornerShape(playCorner),
-                    colour = colours.primary,
-                    contentColour = colours.onPrimary,
-                    onClick = onTogglePlay,
-                    enabled = enabled,
-                    iconSize = 32,
-                    modifier = Modifier.weight(if (hasBothWays) 1f else 1.35f)
-                )
-            }
-            if (nextSide != null) {
                 SideButton(
                     iconRes = R.drawable.song_flip,
                     label = "Flip to ${nextSide.name}",
-                    shownLabel = if (hasBothWays) nextSide.name else "Flip to ${nextSide.name}",
-                    showLabel = true,
+                    text = "Next" to nextSide.name,
                     shape = CircleShape,
                     colour = if (hasFinished) colours.primary else colours.secondaryContainer,
                     contentColour = if (hasFinished) colours.onPrimary else colours.onSecondaryContainer,
                     onClick = { onFlip(nextSide, false) },
                     enabled = enabled,
-                    modifier = Modifier.weight(if (hasBothWays || hasFinished) 1f else 2f)
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
-        if (hasBothWays) Restart(showLabel = true, Modifier.fillMaxWidth().height(58.dp))
     }
 }
 
-/** [label] is what screen readers say. Give [shownLabel] when there is only room for less. */
+/** [label] is what screen readers say. [text] is a small line and a larger one, or null for only the icon. */
 @Composable
 private fun SideButton(
     iconRes: Int,
     label: String,
-    showLabel: Boolean,
     shape: Shape,
     colour: Color,
     contentColour: Color,
     onClick: () -> Unit,
     enabled: Boolean,
     modifier: Modifier,
-    shownLabel: String = label,
+    text: Pair<String, String>? = null,
     isMirrored: Boolean = false,
     iconSize: Int = 23
 ) {
@@ -429,23 +434,30 @@ private fun SideButton(
     ) {
         Icon(
             painter = painterResource(iconRes),
-            contentDescription = if (showLabel) null else label,
+            contentDescription = if (text == null) label else null,
             tint = contentColour,
             modifier = Modifier
                 .size(iconSize.dp)
                 .graphicsLayer { scaleX = if (isMirrored) -1f else 1f }
         )
-        if (showLabel) {
-            Spacer(Modifier.width(9.dp))
-            Text(
-                text = shownLabel,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = contentColour,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
+        if (text != null) {
+            Spacer(Modifier.width(11.dp))
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = text.first,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = contentColour.copy(alpha = 0.75f),
+                    maxLines = 1
+                )
+                Text(
+                    text = text.second,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColour,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

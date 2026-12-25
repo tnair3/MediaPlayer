@@ -99,6 +99,7 @@ import com.tejasnair.mediaplayer.ui.components.SkipIndicator
 import com.tejasnair.mediaplayer.ui.components.StyledDropdownItem
 import com.tejasnair.mediaplayer.ui.components.WavySlider
 import com.tejasnair.mediaplayer.ui.components.formatTime
+import com.tejasnair.mediaplayer.ui.components.holdWhileClosing
 import com.tejasnair.mediaplayer.ui.theme.FavouritePink
 import com.tejasnair.mediaplayer.ui.viewmodel.LibraryViewModel
 import com.tejasnair.mediaplayer.ui.viewmodel.PlaybackViewModel
@@ -178,7 +179,7 @@ fun NowPlayingScreen(
     val currentSong = allSongs.find { it.songId == playbackViewModel.currentSongId }
     var showQueue by rememberSaveable { mutableStateOf(false) }
 
-    val side = playbackViewModel.playingSide
+    val side = holdWhileClosing(isCurrent = playbackViewModel.currentSongId != null, playbackViewModel.playingSide)
     val vinyls by libraryViewModel.vinylSummaries.collectAsState()
     val vinyl = side?.let { playing -> vinyls.find { it.vinyl.vinylId == playing.vinylId } }
     val songsById = remember(allSongs) { allSongs.associateBy { it.songId } }
@@ -373,14 +374,17 @@ private fun PlayerPage(
         }
 
         TopRow(
-            album = song?.album.orEmpty(),
-            onClose = onClose,
-            onShowDetails = { showDetails = true },
-            onClearQueue = {
-                playbackViewModel.dismissQueue()
-                onClose()
+            title = song?.album.orEmpty(),
+            onClose = onClose
+        ) { choose ->
+            StyledDropdownItem(R.drawable.info, "Song details") { choose { showDetails = true } }
+            StyledDropdownItem(R.drawable.options_delete, "Clear queue", tint = MaterialTheme.colorScheme.error) {
+                choose {
+                    playbackViewModel.dismissQueue()
+                    onClose()
+                }
             }
-        )
+        }
 
         // Sits right under the top row, with any spare height left at the bottom
         Column(
@@ -424,12 +428,12 @@ private fun PlayerPage(
 
 // Top
 
+/** Every item in [menu] closes it through its `choose`. */
 @Composable
-private fun TopRow(
-    album: String,
+internal fun TopRow(
+    title: String,
     onClose: () -> Unit,
-    onShowDetails: () -> Unit,
-    onClearQueue: () -> Unit
+    menu: @Composable (choose: (action: () -> Unit) -> Unit) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -437,7 +441,7 @@ private fun TopRow(
         PlayerRoundButton(iconRes = R.drawable.chevron_down, contentDescription = "Close player", onClick = onClose)
 
         Text(
-            text = album,
+            text = title,
             style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
@@ -458,21 +462,9 @@ private fun TopRow(
                 shape = RoundedCornerShape(20.dp),
                 containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)
             ) {
-                StyledDropdownItem(
-                    icon = R.drawable.info,
-                    label = "Song details",
-                    tint = MaterialTheme.colorScheme.onSurface
-                ) {
+                menu { action ->
                     showMenu = false
-                    onShowDetails()
-                }
-                StyledDropdownItem(
-                    icon = R.drawable.options_delete,
-                    label = "Clear queue",
-                    tint = MaterialTheme.colorScheme.error
-                ) {
-                    showMenu = false
-                    onClearQueue()
+                    action()
                 }
             }
         }

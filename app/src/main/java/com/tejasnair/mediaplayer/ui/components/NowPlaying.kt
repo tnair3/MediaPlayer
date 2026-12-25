@@ -1,5 +1,7 @@
 package com.tejasnair.mediaplayer.ui.components
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.tejasnair.mediaplayer.data.model.Song
 import com.tejasnair.mediaplayer.data.model.VinylSummary
 
@@ -15,4 +17,17 @@ internal fun nowPlaying(song: Song?, vinyl: VinylSummary?, sideId: String?): Now
     )
     song != null -> NowPlaying(song.title, song.artists, song.songArtUri)
     else -> null
+}
+
+private class Held<T>(var value: T)
+
+/**
+ * [value], or what it last was while [isCurrent] is false. When playback is dismissed, this keeps the
+ * player as it was until it has finished closing.
+ */
+@Composable
+internal fun <T> holdWhileClosing(isCurrent: Boolean, value: T): T {
+    val held = remember { Held(value) }
+    if (isCurrent) held.value = value
+    return held.value
 }
