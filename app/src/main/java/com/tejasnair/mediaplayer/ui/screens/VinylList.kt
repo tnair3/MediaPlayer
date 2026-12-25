@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -101,6 +102,8 @@ private sealed interface VinylRow {
     }
 }
 
+private const val EDITOR_BUTTONS = "editor buttons"
+
 private fun topKey(sideId: String) = "top/$sideId"
 private fun bottomKey(sideId: String) = "bottom/$sideId"
 
@@ -131,7 +134,12 @@ internal fun VinylList(
 ) {
     val latestVinyl by rememberUpdatedState(vinyl)
     val latestOnChange by rememberUpdatedState(onChange)
-    val order = remember { SongDrag(draft = { latestVinyl }, onMoved = { latestOnChange(it) }) }
+    val glide = rememberRowGlide(listState)
+    fun changeOrder(changed: VinylDraft) {
+        glide.beforeChange()
+        latestOnChange(changed)
+    }
+    val order = remember(glide) { SongDrag(draft = { latestVinyl }, onMoved = ::changeOrder) }
     val density = LocalDensity.current
     val drag = rememberRowDrag(
         listState = listState,
@@ -155,7 +163,7 @@ internal fun VinylList(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .sideCards(vinyl, listState, drag.key as? String)
+            .sideCards(vinyl, listState, glide, drag.key as? String)
     ) {
         item(key = "header") { header() }
 
@@ -169,7 +177,9 @@ internal fun VinylList(
                     onRename = { onChange(vinyl.withSideName(row.shown.side.sideId, it)) },
                     onPlay = { onPlay(row.shown, row.shown.songs.firstOrNull()) },
                     onRemove = { onRemoveSide(row.shown.side) },
-                    modifier = Modifier.onSizeChanged { order.heights = order.heights.copy(sideTop = it.height) }
+                    modifier = Modifier
+                        .graphicsLayer { translationY = glide.offsetOf(row.key) }
+                        .onSizeChanged { order.heights = order.heights.copy(sideTop = it.height) }
                 )
 
                 is VinylRow.Track -> {
@@ -189,18 +199,19 @@ internal fun VinylList(
                         onDragEnd = drag::end,
                         onPlay = { onPlay(row.shown, song) },
                         onOpenOptions = { onOpenSong(row.shown, song) },
-                        onRemove = { onChange(vinyl.withoutSong(row.shown.side.sideId, song.songId)) },
+                        onRemove = { changeOrder(vinyl.withoutSong(row.shown.side.sideId, song.songId)) },
                         modifier = Modifier
                             // Only once the page has finished changing, or rows would lag behind it
                             .then(if (edit.isDone && !drag.isRaised(song.songId)) Modifier.animateItem() else Modifier)
                             .draggedBy(drag, song.songId)
-                            .semantics { if (edit.isEditing) customActions = moveActions(vinyl, song.songId, onChange) }
+                            .semantics { if (edit.isEditing) customActions = moveActions(vinyl, song.songId, ::changeOrder) }
                     )
                 }
 
                 is VinylRow.SideBottom -> Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer { translationY = glide.offsetOf(row.key) }
                         .onSizeChanged { order.heights = order.heights.copy(sideBottom = it.height) }
                         .growHeight(from = 8.dp + CardGap, progress = edit.value)
                 ) {
@@ -214,8 +225,13 @@ internal fun VinylList(
         }
 
         if (edit.showsEditor) {
-            item(key = "editor buttons") {
-                Column(modifier = Modifier.growHeight(from = 0.dp, progress = edit.value).arriving(edit.value)) {
+            item(key = EDITOR_BUTTONS) {
+                Column(
+                    modifier = Modifier
+                        .graphicsLayer { translationY = glide.offsetOf(EDITOR_BUTTONS) }
+                        .growHeight(from = 0.dp, progress = edit.value)
+                        .arriving(edit.value)
+                ) {
                     DashedButton(
                         label = "Add a side",
                         onClick = { onChange(vinyl.withNewSide()) },
@@ -245,7 +261,12 @@ private fun moveActions(vinyl: VinylDraft, songId: String, onChange: (VinylDraft
  * so the cards stay in one piece while songs move around on them.
  */
 @Composable
-private fun Modifier.sideCards(vinyl: VinylDraft, listState: LazyListState, draggedSong: String?): Modifier {
+private fun Modifier.sideCards(
+    vinyl: VinylDraft,
+    listState: LazyListState,
+    glide: RowGlide,
+    draggedSong: String?
+): Modifier {
     val colours = MaterialTheme.colorScheme
     val fill = colours.surfaceContainer.copy(alpha = 0.72f)
     val draggedSide = draggedSong?.let(vinyl::sideOf)
@@ -263,9 +284,9 @@ private fun Modifier.sideCards(vinyl: VinylDraft, listState: LazyListState, drag
             if (top == null && bottom == null && side.songIds.none { it in visible }) return@forEachIndexed
 
             // The ends that are off the screen go far enough past it to hide their corners
-            val start = if (top == null) -2 * corner else (top.offset - layout.viewportStartOffset).toFloat()
+            val start = if (top == null) -2 * corner else top.offset - layout.viewportStartOffset + glide.offsetOf(top.key)
             val end = if (bottom == null) size.height + 2 * corner
-            else bottom.offset + bottom.size - layout.viewportStartOffset - CardGap.toPx()
+            else bottom.offset + bottom.size - layout.viewportStartOffset - CardGap.toPx() + glide.offsetOf(bottom.key)
 
             drawRoundRect(
                 color = fill,
