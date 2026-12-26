@@ -59,9 +59,10 @@ internal class RowDrag(private val list: ListPlaces, private val scale: Float = 
     // Where the finger is holding the top of the row
     private var top by mutableFloatStateOf(0f)
 
-    fun start(key: Any) {
+    /** [offset] is how far the row is drawn from its place, if something else was moving it. */
+    fun start(key: Any, offset: Float = 0f) {
         val place = list.find(key) ?: return
-        top = place.top + offsetOf(key)
+        top = place.top + offsetOf(key) + offset
         settlingKey = null
         this.key = key
     }

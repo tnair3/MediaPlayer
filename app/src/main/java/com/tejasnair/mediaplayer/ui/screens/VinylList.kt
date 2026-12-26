@@ -135,11 +135,11 @@ internal fun VinylList(
     val latestVinyl by rememberUpdatedState(vinyl)
     val latestOnChange by rememberUpdatedState(onChange)
     val glide = rememberRowGlide(listState)
-    fun changeOrder(changed: VinylDraft) {
-        glide.beforeChange()
+    fun changeOrder(changed: VinylDraft, dragged: String? = null) {
+        glide.beforeChange(dragged)
         latestOnChange(changed)
     }
-    val order = remember(glide) { SongDrag(draft = { latestVinyl }, onMoved = ::changeOrder) }
+    val order = remember(glide) { SongDrag(draft = { latestVinyl }, onMoved = { changeOrder(it, dragged = songId) }) }
     val density = LocalDensity.current
     val drag = rememberRowDrag(
         listState = listState,
@@ -193,7 +193,7 @@ internal fun VinylList(
                         edit = edit,
                         onDragStart = {
                             order.songId = song.songId
-                            drag.start(song.songId)
+                            drag.start(song.songId, offset = glide.release(song.songId))
                         },
                         onDrag = drag::move,
                         onDragEnd = drag::end,
@@ -201,10 +201,11 @@ internal fun VinylList(
                         onOpenOptions = { onOpenSong(row.shown, song) },
                         onRemove = { changeOrder(vinyl.withoutSong(row.shown.side.sideId, song.songId)) },
                         modifier = Modifier
-                            // Only once the page has finished changing, or rows would lag behind it
-                            .then(if (edit.isDone && !drag.isRaised(song.songId)) Modifier.animateItem() else Modifier)
+                            // Only fades, as the glide moves the songs so that they stay with their card
+                            .then(if (edit.isDone) Modifier.animateItem(placementSpec = null) else Modifier)
+                            .graphicsLayer { translationY = glide.offsetOf(song.songId) }
                             .draggedBy(drag, song.songId)
-                            .semantics { if (edit.isEditing) customActions = moveActions(vinyl, song.songId, ::changeOrder) }
+                            .semantics { if (edit.isEditing) customActions = moveActions(vinyl, song.songId) { changeOrder(it) } }
                     )
                 }
 

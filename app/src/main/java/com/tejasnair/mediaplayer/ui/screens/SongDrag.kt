@@ -9,7 +9,7 @@ import kotlin.math.abs
 internal data class RowHeights(val song: Int = 0, val sideTop: Int = 0, val sideBottom: Int = 0)
 
 /** Dragging a song to another place on a vinyl, which can be on another side. */
-internal class SongDrag(private val draft: () -> VinylDraft, private val onMoved: (VinylDraft) -> Unit) : RowMover {
+internal class SongDrag(private val draft: () -> VinylDraft, private val onMoved: SongDrag.(VinylDraft) -> Unit) : RowMover {
 
     var songId: String? = null
     var heights = RowHeights()
