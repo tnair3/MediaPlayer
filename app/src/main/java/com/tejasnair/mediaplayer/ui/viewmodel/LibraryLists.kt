@@ -40,6 +40,7 @@ internal fun shownPlaylists(
 
 internal fun shownVinyls(vinyls: List<VinylSummary>, search: String): List<VinylSummary> =
     vinyls.filter { matches(search, it.vinyl.title, it.vinyl.artist.orEmpty()) }
+        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.vinyl.title })
 
 private fun matches(search: String, vararg texts: String) =
     search.isBlank() || texts.any { it.contains(search.trim(), ignoreCase = true) }
